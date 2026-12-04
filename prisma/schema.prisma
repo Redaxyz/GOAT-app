@@ -159,19 +159,26 @@ model WorkoutDayPlan {
 // (slotIndex 0-13, one row per day of the two-week cycle) through the edit
 // view — separate from ScheduleOverride below, which swaps one single date
 // on the fly rather than the recurring pattern itself. dayType is
-// "GYM" | "RUN" | "BIKE" | "REST".
+// "GYM" | "RUN" | "BIKE" | "ROW" | "SWIM" | "REST".
+//
+// Versioned by effectiveFrom: each save writes a full set of slots dated
+// from the day it was saved, and a date resolves against the latest version
+// starting on or before it. Earlier versions stay, so past calendar days
+// keep showing what was actually planned at the time (see
+// resolveCycleTemplates in lib/schedule.ts).
 
 model ScheduleTemplate {
-  id        String   @id @default(cuid())
-  profileId String
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  slotIndex Int
-  dayType   String
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  effectiveFrom DateTime
+  slotIndex     Int
+  dayType       String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([profileId, slotIndex])
+  @@unique([profileId, effectiveFrom, slotIndex])
   @@map("schedule_templates")
 }
 

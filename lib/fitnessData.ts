@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { suggestNextRun, suggestNextBike, suggestNextRow, suggestNextSwim } from "@/lib/overload";
-import { resolveLiftDays, resolveCycleTemplate, runVariantForDate, type ScheduleDayType, type ScheduleOverrideInfo } from "@/lib/schedule";
-import { toDateInputValue } from "@/lib/date";
+import { resolveLiftDays, resolveCycleTemplates, templateForDate, runVariantForDate, type ScheduleDayType, type ScheduleOverrideInfo } from "@/lib/schedule";
+import { toDateInputValue, today } from "@/lib/date";
+import { exerciseKey } from "@/lib/liftFormat";
 import type { ProfileSlug } from "@/lib/types";
 
 /**
@@ -20,7 +21,8 @@ export async function getFitnessData(profileId: string, profileSlug: ProfileSlug
     prisma.scheduleTemplate.findMany({ where: { profileId } }),
   ]);
 
-  const incrementByExercise = new Map(incrementRows.map((row) => [row.exerciseName, row.incrementLb]));
+  // Both keyed by exerciseKey (case-insensitive), not the raw name.
+  const incrementByExercise = new Map(incrementRows.map((row) => [exerciseKey(row.exerciseName), row.incrementLb]));
 
   const scheduleOverrideByDate = new Map<string, ScheduleOverrideInfo>();
   for (const row of scheduleOverrideRows) {
@@ -44,10 +46,17 @@ export async function getFitnessData(profileId: string, profileSlug: ProfileSlug
 
   const latestByExercise = new Map<string, (typeof lifts)[number]>();
   for (const lift of lifts) {
-    if (!latestByExercise.has(lift.exerciseName)) latestByExercise.set(lift.exerciseName, lift);
+    const key = exerciseKey(lift.exerciseName);
+    if (!latestByExercise.has(key)) latestByExercise.set(key, lift);
   }
 
-  const cycleTemplate = resolveCycleTemplate(scheduleTemplateRows);
+  // Every saved version of the two-week template, so each date resolves
+  // against whichever one was in effect then; cycleTemplate is just the one
+  // in effect today (what the edit view shows and saves over).
+  const scheduleTemplates = resolveCycleTemplates(
+    scheduleTemplateRows.map((r) => ({ slotIndex: r.slotIndex, dayType: r.dayType, effectiveFrom: toDateInputValue(r.effectiveFrom) }))
+  );
+  const cycleTemplate = templateForDate(today(), scheduleTemplates);
 
   const latestRun = cardio.find((c) => c.type === "RUN") ?? null;
   // Long-run distance escalates off the *biggest* recent long run, not just
@@ -56,7 +65,7 @@ export async function getFitnessData(profileId: string, profileSlug: ProfileSlug
   const longRuns = cardio.filter(
     (c) =>
       c.type === "RUN" &&
-      runVariantForDate(toDateInputValue(c.date), cycleTemplate, scheduleOverrideByDate, scheduleExtraByDate, profileSlug) === "LONG"
+      runVariantForDate(toDateInputValue(c.date), scheduleTemplates, scheduleOverrideByDate, scheduleExtraByDate, profileSlug) === "LONG"
   );
   const latestLongRun = longRuns.length > 0 ? longRuns.reduce((best, cur) => (cur.distanceKm > best.distanceKm ? cur : best)) : null;
   const bikeLogs = cardio.filter((c) => c.type === "BIKE");
@@ -69,6 +78,7 @@ export async function getFitnessData(profileId: string, profileSlug: ProfileSlug
     lifts,
     cardio,
     liftDays: resolveLiftDays(dayPlanRows),
+    scheduleTemplates,
     cycleTemplate,
     incrementByExercise,
     scheduleOverrideByDate,

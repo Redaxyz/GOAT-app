@@ -8,23 +8,56 @@ import type { ProfileSlug } from "@/lib/types";
 
 export type DayKey = string;
 
-export type LiftDayDef = { dayKey: DayKey; label: string; exercises: string[] };
+/**
+ * One line of a lift day. Either a body part with the exercises that can fill
+ * it, written "Chest: Dumbbell bench | Bench press | Chest press", so the
+ * exercise can be picked on the day; or a plain single exercise, written as
+ * just its name (bodyPart null). The first option is the day's default.
+ * Each option is still logged and progressed as its own exercise.
+ */
+export type LiftSlot = { bodyPart: string | null; options: string[] };
+
+/** `exercises` is every option across all slots, flattened and de-duplicated, for places that just need the list (the "Log a lift" picker). */
+export type LiftDayDef = { dayKey: DayKey; label: string; slots: LiftSlot[]; exercises: string[] };
+
+export function parseLiftSlots(text: string): LiftSlot[] {
+  return parseExercisesText(text)
+    .map((line): LiftSlot => {
+      const colon = line.indexOf(":");
+      if (colon < 0) return { bodyPart: null, options: [line] };
+      const options = line
+        .slice(colon + 1)
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return { bodyPart: line.slice(0, colon).trim() || null, options };
+    })
+    .filter((slot) => slot.options.length > 0);
+}
+
+export function formatLiftSlots(slots: LiftSlot[]): string {
+  return slots.map((s) => (s.bodyPart ? `${s.bodyPart}: ${s.options.join(" | ")}` : s.options[0])).join("\n");
+}
+
+function liftDayFromText(dayKey: DayKey, label: string, text: string): LiftDayDef {
+  const slots = parseLiftSlots(text);
+  return { dayKey, label, slots, exercises: [...new Set(slots.flatMap((s) => s.options))] };
+}
 
 export const DEFAULT_LIFT_DAYS: LiftDayDef[] = [
-  { dayKey: "A1", label: "Day A1", exercises: ["Dumbbell bench", "Bulgarian split squat", "Preacher curl", "Abs", "Lateral raise"] },
-  { dayKey: "B1", label: "Day B1", exercises: ["RDL", "Chest supported row", "Skull crusher", "Face pulls", "Lat pulldown"] },
-  { dayKey: "A2", label: "Day A2", exercises: ["Bench press", "Hack squat", "Bicep curl", "Abs", "Lateral raise"] },
-  { dayKey: "B2", label: "Day B2", exercises: ["Hamstring curl", "Bent over row", "Tricep pushdown", "Shoulder press", "Pull ups"] },
+  liftDayFromText("A1", "Day A1", "Dumbbell bench\nBulgarian split squat\nPreacher curl\nAbs\nLateral raise"),
+  liftDayFromText("B1", "Day B1", "RDL\nChest supported row\nSkull crusher\nFace pulls\nLat pulldown"),
+  liftDayFromText("A2", "Day A2", "Bench press\nHack squat\nBicep curl\nAbs\nLateral raise"),
+  liftDayFromText("B2", "Day B2", "Hamstring curl\nBent over row\nTricep pushdown\nShoulder press\nPull ups"),
 ];
 
 /** A profile's own saved day list, in order — or the defaults if they haven't saved any yet. */
 export function resolveLiftDays(rows: { dayKey: string; label: string; exercises: string; sortOrder: number }[]): LiftDayDef[] {
   if (rows.length === 0) return DEFAULT_LIFT_DAYS;
-  return [...rows]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((r) => ({ dayKey: r.dayKey, label: r.label, exercises: parseExercisesText(r.exercises) }));
+  return [...rows].sort((a, b) => a.sortOrder - b.sortOrder).map((r) => liftDayFromText(r.dayKey, r.label, r.exercises));
 }
 
+/** A lift day's text split into its trimmed, non-empty lines (one slot or exercise per line). */
 export function parseExercisesText(text: string): string[] {
   return text
     .split("\n")
@@ -33,10 +66,18 @@ export function parseExercisesText(text: string): string[] {
 }
 
 // ---- Two-week schedule ----------------------------------------------------
-// A repeating 14-day cycle: 13 fixed activity slots (6 gym, 5 run, 2 bike —
-// bike always landing on Saturday) plus a rest day fixed at the very end of
-// the cycle (slot 13). Turning any other date into rest is just a one-day
-// override (see effectiveEntryForDate) — it never moves anything else. Gym rotates
+// A repeating 14-day cycle of activity slots (0-13). The built-in default is
+// 6 gym, 5 run, 2 bike (bike on Saturday) and a rest day on the cycle's last
+// Sunday (slot 13), but every slot, rest included, is editable. Turning any
+// single date into rest is a one-day override (see effectiveEntryForDate)
+// that never moves anything else.
+//
+// The template is *versioned* (see CycleTemplateVersion): saving a new one
+// starts applying it from a given date onward, and every earlier date keeps
+// resolving against whichever version was in effect back then. So switching
+// to e.g. a winter split never rewrites past calendar days, never
+// reclassifies past runs as long/short, and never jumps the lift-day
+// rotation (see gymSlotsBefore). Gym rotates
 // continuously through the profile's lift days (front1/back1/front2/back2/...)
 // *across* cycle boundaries rather than resetting every two weeks — so which
 // lift day lands on a given date depends on how many gym slots have come
@@ -71,9 +112,9 @@ export type ScheduleOverrideInfo = { type: ScheduleDayType; customLabel: string 
 
 export type ScheduleEntry = { type: ScheduleDayType; dayKey: DayKey | null; customLabel?: string | null; runVariant?: RunVariant | null };
 
-// The 13 fixed activity slots (0-12) of the base pattern — the 14th "day" is
-// never a slot here; it's the fixed rest described above. Only the *type*
-// per slot is a built-in default; a profile can rearrange it slot by slot
+// The 14 slots (0-13) of the base pattern, the last being the default rest
+// day described above. Only the *type* per slot is a built-in default; a
+// profile can rearrange it slot by slot
 // through the edit view (see ScheduleTemplate / resolveCycleTemplate), and
 // each profile's choices are saved independently (a plain default here never
 // overrides anyone who has already customized their own). Which specific
@@ -98,12 +139,54 @@ export const DEFAULT_CYCLE_TYPE_TEMPLATE: ScheduleDayType[] = [
   "RUN", // Week 2 Thu — 5k pace
   "GYM", // Week 2 Fri
   "BIKE", // Week 2 Sat
+  "REST", // Week 2 Sun
 ];
 
-/** A profile's own saved two-week template, slot by slot — falling back to the built-in default for any slot they haven't customized. */
-export function resolveCycleTemplate(rows: { slotIndex: number; dayType: string }[]): ScheduleDayType[] {
+export const CYCLE_LENGTH = DEFAULT_CYCLE_TYPE_TEMPLATE.length; // 14
+
+/**
+ * One version of a profile's two-week template: `template` applies to every
+ * date from `effectiveFrom` ("YYYY-MM-DD") up to the next version's
+ * effectiveFrom. A profile's versions are always sorted oldest first, and the
+ * first one always starts at CYCLE_ANCHOR (see resolveCycleTemplates), so
+ * every date has exactly one version in effect.
+ */
+export type CycleTemplateVersion = { effectiveFrom: string; template: ScheduleDayType[] };
+
+/** Rows of one saved version, slot by slot, falling back to the built-in default for any slot it doesn't cover (e.g. slot 13 on templates saved before rest became editable). */
+function resolveSlots(rows: { slotIndex: number; dayType: string }[]): ScheduleDayType[] {
   const bySlot = new Map(rows.map((r) => [r.slotIndex, r.dayType as ScheduleDayType]));
   return DEFAULT_CYCLE_TYPE_TEMPLATE.map((defaultType, i) => bySlot.get(i) ?? defaultType);
+}
+
+/** A profile's saved template versions, oldest first. With nothing saved, or nothing saved as early as CYCLE_ANCHOR, the built-in default covers everything before the first saved version. */
+export function resolveCycleTemplates(rows: { slotIndex: number; dayType: string; effectiveFrom: string }[]): CycleTemplateVersion[] {
+  const byStart = new Map<string, { slotIndex: number; dayType: string }[]>();
+  for (const row of rows) {
+    const start = row.effectiveFrom < CYCLE_ANCHOR ? CYCLE_ANCHOR : row.effectiveFrom;
+    byStart.set(start, [...(byStart.get(start) ?? []), row]);
+  }
+  const versions = [...byStart.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([effectiveFrom, versionRows]) => ({ effectiveFrom, template: resolveSlots(versionRows) }));
+  if (versions.length === 0 || versions[0].effectiveFrom > CYCLE_ANCHOR) {
+    versions.unshift({ effectiveFrom: CYCLE_ANCHOR, template: [...DEFAULT_CYCLE_TYPE_TEMPLATE] });
+  }
+  return versions;
+}
+
+/** Index of the version in effect on `isoDate`: the latest one starting on or before it (or the first, for dates before CYCLE_ANCHOR). */
+function versionIndexForDate(isoDate: string, versions: CycleTemplateVersion[]): number {
+  let index = 0;
+  for (let i = 1; i < versions.length; i++) {
+    if (versions[i].effectiveFrom <= isoDate) index = i;
+  }
+  return index;
+}
+
+/** The two-week template in effect on `isoDate`. Also what the edit view shows and saves over, called with today's date. */
+export function templateForDate(isoDate: string, versions: CycleTemplateVersion[]): ScheduleDayType[] {
+  return versions[versionIndexForDate(isoDate, versions)].template;
 }
 
 /** Human label for a cycle slot, e.g. "Week 1 — Monday", for the edit view. */
@@ -113,20 +196,38 @@ export function cycleSlotLabel(slotIndex: number): string {
   return `${week} — ${weekday}`;
 }
 
-/** Which 14-day cycle `isoDate` falls in, and its raw calendar slot (0-13) within that cycle. */
-function cycleNumberAndSlot(isoDate: string): { cycleNumber: number; slot: number } {
-  const diff = daysBetween(CYCLE_ANCHOR, isoDate);
-  const cycleNumber = Math.floor(diff / 14);
-  return { cycleNumber, slot: diff - cycleNumber * 14 };
+/** Which slot (0-13) of the two-week cycle `isoDate` falls on. */
+export function cycleSlotForDate(isoDate: string): number {
+  return mod(daysBetween(CYCLE_ANCHOR, isoDate), CYCLE_LENGTH);
 }
 
-/** The last calendar slot of each cycle is its rest day; the 13 slots before it are the base activity pattern. */
-const REST_SLOT = 13;
+/** How many `type` slots `template` puts on the days from CYCLE_ANCHOR up to (not including) `isoDate`. Negative for dates before the anchor. Closed form, so it's cheap at any distance. */
+function typeSlotsSinceAnchor(template: ScheduleDayType[], type: ScheduleDayType, isoDate: string): number {
+  const diff = daysBetween(CYCLE_ANCHOR, isoDate);
+  const fullCycles = Math.floor(diff / CYCLE_LENGTH);
+  const perCycle = template.filter((t) => t === type).length;
+  const partial = template.slice(0, diff - fullCycles * CYCLE_LENGTH).filter((t) => t === type).length;
+  return fullCycles * perCycle + partial;
+}
 
-/** Rank (0-based) of each slot of `type` among all slots of that type in `cycleTemplate`, in chronological order; -1 elsewhere. */
-function slotRanksByType(cycleTemplate: ScheduleDayType[], type: ScheduleDayType): number[] {
-  let rank = 0;
-  return cycleTemplate.map((t) => (t === type ? rank++ : -1));
+/**
+ * How many template GYM slots came before `isoDate`, counted across every
+ * template version that was in effect along the way. Each version only
+ * contributes the gym days of its own date range, which is what keeps the
+ * lift-day rotation continuous when the template changes: the first gym day
+ * under a new template picks up right after the last one under the old.
+ */
+function gymSlotsBefore(isoDate: string, versions: CycleTemplateVersion[]): number {
+  const current = versionIndexForDate(isoDate, versions);
+  let count = 0;
+  for (let i = 0; i <= current; i++) {
+    const start = i === 0 ? CYCLE_ANCHOR : versions[i].effectiveFrom;
+    const end = i === current ? isoDate : versions[i + 1].effectiveFrom;
+    count += typeSlotsSinceAnchor(versions[i].template, "GYM", end) - typeSlotsSinceAnchor(versions[i].template, "GYM", start);
+  }
+  // (A date before the anchor only ever has version 0 in effect, and comes
+  // out negative here, the same as the single-template formula used to give.)
+  return count;
 }
 
 /** Positive modulo — JS's `%` keeps the sign of its left operand, which breaks wraparound for ranks that could go negative. */
@@ -154,9 +255,11 @@ const GYM_ROTATION_OFFSET = 2;
 // A rotating cross-cycle counter was tried first, but 5 run slots per cycle
 // is odd, so it silently flipped every fixed weekday's variant every other
 // cycle — which is exactly how a Wednesday run ended up long, and a Friday
-// one short, in the first place. Saturday/Sunday are unused by any RUN slot
-// in the default template; LONG is just an arbitrary fallback if that ever changes.
-const RUN_VARIANT_BY_WEEKDAY: RunVariant[] = ["LONG", "LONG", "SHORT", "SHORT", "LONG", "LONG", "LONG"]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+// one short, in the first place. The winter split (gym Mon/Tue/Thu/Fri, runs
+// on the weekend, from 2026-12-03) makes Saturday the long run and Sunday the
+// 5k-pace one. No template before that put a run on a Sunday, so making
+// Sunday SHORT doesn't reclassify any past run.
+const RUN_VARIANT_BY_WEEKDAY: RunVariant[] = ["LONG", "LONG", "SHORT", "SHORT", "LONG", "LONG", "SHORT"]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
 
 /** The run variant for base-template slot `i` (0 = Monday of week 1) — a pure function of its weekday, so it never drifts cycle to cycle. */
 function runVariantForBaseSlot(i: number): RunVariant {
@@ -164,32 +267,27 @@ function runVariantForBaseSlot(i: number): RunVariant {
 }
 
 /**
- * The template's default schedule entry for a date, before any user swap —
- * (the cycle's fixed rest day is slot 13). The long/short run distinction is Reda's own personal schedule
- * preference (see RUN_VARIANT_BY_WEEKDAY), not a general app feature, so it
- * only applies for her profile — everyone else just gets a plain "RUN" like
- * before this was introduced, since it's not clear another profile would
- * want the same weekday split.
+ * The template's default schedule entry for a date, before any user swap,
+ * from whichever template version was in effect on that date. The long/short
+ * run distinction is Reda's own personal schedule preference (see
+ * RUN_VARIANT_BY_WEEKDAY), not a general app feature, so it only applies to
+ * the "ME" profile. Everyone else gets a plain "RUN", since it's not clear
+ * another profile would want the same weekday split.
  */
 export function templateEntryForDate(
   isoDate: string,
   liftDays: LiftDayDef[],
-  cycleTemplate: ScheduleDayType[],
+  templates: CycleTemplateVersion[],
   profileSlug: ProfileSlug
 ): ScheduleEntry {
-  const { cycleNumber, slot } = cycleNumberAndSlot(isoDate);
-  if (slot === REST_SLOT) return { type: "REST", dayKey: null };
-  const baseSlot = slot;
-
-  const type = cycleTemplate[baseSlot];
+  const slot = cycleSlotForDate(isoDate);
+  const type = templateForDate(isoDate, templates)[slot];
   if (type === "GYM") {
-    const ranks = slotRanksByType(cycleTemplate, "GYM");
-    const numGymSlots = ranks.filter((r) => r >= 0).length;
-    const globalRank = cycleNumber * numGymSlots + ranks[baseSlot] + (profileSlug === "ME" ? GYM_ROTATION_OFFSET : 0);
+    const globalRank = gymSlotsBefore(isoDate, templates) + (profileSlug === "ME" ? GYM_ROTATION_OFFSET : 0);
     return { type: "GYM", dayKey: gymDayKeyForGlobalRank(globalRank, liftDays) };
   }
   if (type === "RUN") {
-    return { type: "RUN", dayKey: null, runVariant: profileSlug === "ME" ? runVariantForBaseSlot(baseSlot) : null };
+    return { type: "RUN", dayKey: null, runVariant: profileSlug === "ME" ? runVariantForBaseSlot(slot) : null };
   }
   return { type, dayKey: null };
 }
@@ -206,11 +304,11 @@ export function templateEntryForDate(
 export function effectiveEntryForDate(
   isoDate: string,
   liftDays: LiftDayDef[],
-  cycleTemplate: ScheduleDayType[],
+  templates: CycleTemplateVersion[],
   scheduleOverrideByDate: Map<string, ScheduleOverrideInfo>,
   profileSlug: ProfileSlug
 ): ScheduleEntry {
-  const template = templateEntryForDate(isoDate, liftDays, cycleTemplate, profileSlug);
+  const template = templateEntryForDate(isoDate, liftDays, templates, profileSlug);
   const override = scheduleOverrideByDate.get(isoDate) ?? null;
   if (override == null) return template;
   if (override.type === "GYM") {
@@ -241,12 +339,12 @@ export function extraEntryForDate(isoDate: string, scheduleExtraByDate: Map<stri
 export function effectiveEntriesForDate(
   isoDate: string,
   liftDays: LiftDayDef[],
-  cycleTemplate: ScheduleDayType[],
+  templates: CycleTemplateVersion[],
   scheduleOverrideByDate: Map<string, ScheduleOverrideInfo>,
   scheduleExtraByDate: Map<string, ScheduleOverrideInfo>,
   profileSlug: ProfileSlug
 ): ScheduleEntry[] {
-  const primary = effectiveEntryForDate(isoDate, liftDays, cycleTemplate, scheduleOverrideByDate, profileSlug);
+  const primary = effectiveEntryForDate(isoDate, liftDays, templates, scheduleOverrideByDate, profileSlug);
   const extra = extraEntryForDate(isoDate, scheduleExtraByDate);
   return extra ? [primary, extra] : [primary];
 }
@@ -260,12 +358,12 @@ export function effectiveEntriesForDate(
  */
 export function runVariantForDate(
   isoDate: string,
-  cycleTemplate: ScheduleDayType[],
+  templates: CycleTemplateVersion[],
   scheduleOverrideByDate: Map<string, ScheduleOverrideInfo>,
   scheduleExtraByDate: Map<string, ScheduleOverrideInfo>,
   profileSlug: ProfileSlug
 ): RunVariant | null {
-  const primary = effectiveEntryForDate(isoDate, [], cycleTemplate, scheduleOverrideByDate, profileSlug);
+  const primary = effectiveEntryForDate(isoDate, [], templates, scheduleOverrideByDate, profileSlug);
   if (primary.type === "RUN") return primary.runVariant ?? null;
   const extra = extraEntryForDate(isoDate, scheduleExtraByDate);
   return extra?.type === "RUN" ? extra.runVariant ?? null : null;

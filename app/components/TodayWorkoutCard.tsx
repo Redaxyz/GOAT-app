@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { submitLift, submitCardio, setScheduleOverride, clearScheduleOverride } from "@/app/actions";
-import { suggestNextLift, suggestNextAbs, summarizeLiftSession, MAX_LIFT_SETS, type LiftSuggestion } from "@/lib/overload";
-import { SCHEDULE_TYPE_LABEL, RUN_VARIANT_LABEL, type ScheduleDayType } from "@/lib/schedule";
+import { suggestionForExercise, MAX_LIFT_SETS, type LiftSuggestion } from "@/lib/overload";
+import { SCHEDULE_TYPE_LABEL, RUN_VARIANT_LABEL, type ScheduleDayType, type LiftSlot } from "@/lib/schedule";
 import { formatDateLabel, dateOnly } from "@/lib/date";
-import { kgToLb } from "@/lib/units";
 import type { FitnessData } from "@/lib/fitnessData";
-import { resolveDayEntries, type DayEntryInfo } from "@/lib/fitnessView";
+import { resolveDayEntries, latestLiftFor, liftLoggedOn, incrementFor, defaultSlotOption, type DayEntryInfo } from "@/lib/fitnessView";
 import { liftSets, formatSetsLb } from "@/lib/liftFormat";
 import SubmitButton from "@/app/components/SubmitButton";
 
@@ -64,19 +63,7 @@ function ActivityBlock({ data, info, dateStr }: { data: FitnessData; info: DayEn
           : "Rest day"}
       </h2>
 
-      {info.liftDay &&
-        info.liftDay.exercises.map((name) => (
-          <LiftRow
-            key={name}
-            name={name}
-            lastLog={data.latestByExercise.get(name) ?? null}
-            isToday
-            doneToday={info.loggedToday(name)}
-            incrementLb={info.incrementLb(name)}
-            logForm
-            dateStr={dateStr}
-          />
-        ))}
+      {info.liftDay && <LiftDaySlots data={data} slots={info.liftDay.slots} dateStr={dateStr} isToday logForm />}
 
       {info.isGenericGymDay && <p className="text-base font-bold opacity-60 mt-2">No preset exercise list for today — log any lift below.</p>}
 
@@ -176,8 +163,82 @@ export function SwapDayControls({ dateStr, activeType, isOverridden }: { dateStr
   );
 }
 
+/** Every slot of one lift day, in order. Used for the day being trained (with log forms) and for the other days' "next targets" (without). */
+export function LiftDaySlots({
+  data,
+  slots,
+  dateStr,
+  isToday,
+  logForm = false,
+}: {
+  data: FitnessData;
+  slots: LiftSlot[];
+  dateStr: string;
+  isToday: boolean;
+  logForm?: boolean;
+}) {
+  return (
+    <>
+      {slots.map((slot, i) => (
+        <LiftSlotRow key={`${i}-${slot.bodyPart ?? slot.options[0]}`} data={data} slot={slot} dateStr={dateStr} isToday={isToday} logForm={logForm} />
+      ))}
+    </>
+  );
+}
+
+/**
+ * One body-part slot (e.g. Chest): a dropdown to pick which exercise fills it
+ * today, then that exercise's own last session, target and log form. Each
+ * exercise keeps its own progress history; the dropdown only picks which one
+ * you're doing. A plain single-exercise line renders as before, no dropdown.
+ */
+function LiftSlotRow({ data, slot, dateStr, isToday, logForm }: { data: FitnessData; slot: LiftSlot; dateStr: string; isToday: boolean; logForm: boolean }) {
+  const [selected, setSelected] = useState(() => defaultSlotOption(data, slot, dateStr));
+  // Fall back if the slot's options change underneath (e.g. after editing the day).
+  const name = slot.options.includes(selected) ? selected : slot.options[0];
+
+  const heading = slot.bodyPart ? (
+    <div className="flex items-center justify-between gap-3 mb-1">
+      <span className="text-lg font-extrabold">{slot.bodyPart}</span>
+      {slot.options.length > 1 ? (
+        <select
+          aria-label={`${slot.bodyPart} exercise`}
+          value={name}
+          onChange={(e) => setSelected(e.target.value)}
+          className="max-w-[60%] text-right text-base font-extrabold bg-transparent border-b-2 border-theme-accent/30 focus:border-theme-accent outline-none py-1"
+        >
+          {slot.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+              {isToday && liftLoggedOn(data, option, dateStr) ? " ✓" : ""}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="text-base font-extrabold opacity-70">{name}</span>
+      )}
+    </div>
+  ) : undefined;
+
+  return (
+    <LiftRow
+      // Keyed by exercise so switching the dropdown resets the log form to the new exercise's target.
+      key={name}
+      name={name}
+      heading={heading}
+      lastLog={latestLiftFor(data, name)}
+      isToday={isToday}
+      doneToday={isToday && liftLoggedOn(data, name, dateStr)}
+      incrementLb={incrementFor(data, name)}
+      logForm={logForm}
+      dateStr={dateStr}
+    />
+  );
+}
+
 export function LiftRow({
   name,
+  heading,
   lastLog,
   isToday,
   doneToday,
@@ -186,6 +247,8 @@ export function LiftRow({
   dateStr,
 }: {
   name: string;
+  /** Replaces the plain exercise-name title, e.g. with a body part and exercise picker. */
+  heading?: ReactNode;
   lastLog: { sets: unknown } | null;
   isToday: boolean;
   doneToday: boolean;
@@ -194,15 +257,14 @@ export function LiftRow({
   dateStr?: string;
 }) {
   const lastSets = lastLog ? liftSets(lastLog) : null;
-  const lastSummary = lastSets ? summarizeLiftSession(lastSets.map((s) => ({ weightLb: kgToLb(s.weightKg), reps: s.reps }))) : null;
-  const suggestion = name === "Abs" ? suggestNextAbs(lastSummary) : lastSummary ? suggestNextLift(lastSummary, incrementLb) : null;
+  const suggestion = suggestionForExercise(name, lastSets, incrementLb);
   // Once today's set is already logged, the suggestion is for the *next*
   // session — showing it as "today's target" would misleadingly imply
   // today's set still needs to happen.
   const targetLabel = isToday && !doneToday ? "Today's target" : "Next target";
   return (
     <div className="py-3.5 border-b-2 border-theme-accent/15">
-      <div className="text-lg font-extrabold mb-1">{name}</div>
+      {heading ?? <div className="text-lg font-extrabold mb-1">{name}</div>}
       <div className="grid grid-cols-2 gap-4">
         <div>
           <div className="text-xs font-bold opacity-50 uppercase tracking-wide">Last</div>

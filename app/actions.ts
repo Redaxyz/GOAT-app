@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getActiveProfile, setActiveProfileCookie, clearActiveProfileCookie, ensureProfilesSeeded } from "@/lib/session";
 import { feetInchesToCm, lbToKg, kgToLb } from "@/lib/units";
-import { DEFAULT_LIFT_DAYS, DEFAULT_CYCLE_TYPE_TEMPLATE, parseExercisesText, type ScheduleDayType } from "@/lib/schedule";
+import { DEFAULT_LIFT_DAYS, DEFAULT_CYCLE_TYPE_TEMPLATE, parseExercisesText, formatLiftSlots, type ScheduleDayType } from "@/lib/schedule";
 import { MAX_LIFT_SETS } from "@/lib/overload";
 import { allFoodOptions, macroGrams, WEEKLY_MEAL_PLAN, type MealKey } from "@/lib/nutrition";
-import { dateOnly } from "@/lib/date";
+import { dateOnly, today } from "@/lib/date";
 import type { ProfileSlug, CardioType, LiftSetEntry } from "@/lib/types";
 
 function requireString(formData: FormData, key: string): string {
@@ -147,8 +147,11 @@ export async function submitLift(formData: FormData) {
   }
   if (sets.length === 0) throw new Error("At least one set is required");
 
+  // Case-insensitive, same as the app's own exercise lookups (see
+  // exerciseKey in lib/liftFormat.ts), so an exercise logged under two
+  // capitalizations still counts as one history.
   const previous = await prisma.liftLog.findFirst({
-    where: { profileId: profile.id, exerciseName },
+    where: { profileId: profile.id, exerciseName: { equals: exerciseName, mode: "insensitive" } },
     orderBy: { date: "desc" },
   });
 
@@ -268,22 +271,37 @@ export async function clearScheduleExtra(formData: FormData) {
 }
 
 /** Rearranges the two-week gym/run/bike cycle slot by slot. */
+const TEMPLATE_DAY_TYPES: ScheduleDayType[] = ["GYM", "RUN", "BIKE", "ROW", "SWIM", "REST"];
+
+/**
+ * Saves the two-week template as a new version starting today, so it only
+ * changes today onward. Earlier dates keep resolving against the version that
+ * was in effect for them (see resolveCycleTemplates in lib/schedule.ts).
+ * Saving again on the same day just replaces that day's version.
+ */
 export async function updateScheduleTemplate(formData: FormData) {
   const profile = await getActiveProfile();
   if (!profile) throw new Error("No active profile");
 
-  await Promise.all(
-    DEFAULT_CYCLE_TYPE_TEMPLATE.map((_, slotIndex) => {
-      const dayType = requireString(formData, `slot__${slotIndex}`) as ScheduleDayType;
-      return prisma.scheduleTemplate.upsert({
-        where: { profileId_slotIndex: { profileId: profile.id, slotIndex } },
+  const effectiveFrom = dateOnly(today());
+  const slots = DEFAULT_CYCLE_TYPE_TEMPLATE.map((_, slotIndex) => {
+    const dayType = requireString(formData, `slot__${slotIndex}`) as ScheduleDayType;
+    if (!TEMPLATE_DAY_TYPES.includes(dayType)) throw new Error(`Invalid day type for slot ${slotIndex}: ${dayType}`);
+    return { slotIndex, dayType };
+  });
+
+  await prisma.$transaction(
+    slots.map(({ slotIndex, dayType }) =>
+      prisma.scheduleTemplate.upsert({
+        where: { profileId_effectiveFrom_slotIndex: { profileId: profile.id, effectiveFrom, slotIndex } },
         update: { dayType },
-        create: { profileId: profile.id, slotIndex, dayType },
-      });
-    })
+        create: { profileId: profile.id, effectiveFrom, slotIndex, dayType },
+      })
+    )
   );
 
   revalidatePath("/fitness");
+  revalidatePath("/");
   redirect("/fitness");
 }
 
@@ -756,7 +774,7 @@ export async function addWorkoutDay() {
         profileId: profile.id,
         dayKey: d.dayKey,
         label: d.label,
-        exercises: d.exercises.join("\n"),
+        exercises: formatLiftSlots(d.slots),
         sortOrder: index,
       })),
     });

@@ -4,11 +4,13 @@ import { submitLift, updateWorkoutDayPlans, addWorkoutDay, updateScheduleTemplat
 import { MAX_LIFT_SETS } from "@/lib/overload";
 import { getFitnessData } from "@/lib/fitnessData";
 import { resolveDayEntry } from "@/lib/fitnessView";
-import { liftSets, formatSetsLb, liftDayAbbr } from "@/lib/liftFormat";
+import { liftSets, formatSetsLb, liftDayAbbr, exerciseKey } from "@/lib/liftFormat";
 import {
   effectiveEntryForDate,
   extraEntryForDate,
   cycleSlotLabel,
+  cycleSlotForDate,
+  formatLiftSlots,
   SCHEDULE_TYPE_LABEL,
   RUN_VARIANT_LABEL,
   type LiftDayDef,
@@ -21,7 +23,7 @@ import { PencilIcon } from "@/app/components/icons";
 import Row from "@/app/components/Row";
 import SubmitButton from "@/app/components/SubmitButton";
 import MonthCalendar, { type CalendarCell } from "@/app/components/MonthCalendar";
-import TodayWorkoutCard, { LiftRow, CardioRow } from "@/app/components/TodayWorkoutCard";
+import TodayWorkoutCard, { LiftDaySlots, CardioRow } from "@/app/components/TodayWorkoutCard";
 import LogCardioForm from "@/app/components/LogCardioForm";
 
 const CARDIO_TYPE_LABEL: Record<CardioType, string> = { RUN: "Run", BIKE: "Bike", ROW: "Row", SWIM: "Swim" };
@@ -33,13 +35,26 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
   const data = await getFitnessData(profile.id, profile.slug as ProfileSlug);
 
   if (edit === "1") {
-    return <EditView liftDays={data.liftDays} cycleTemplate={data.cycleTemplate} />;
+    return <EditView liftDays={data.liftDays} cycleTemplate={data.cycleTemplate} todaySlot={cycleSlotForDate(today())} />;
   }
 
   const todayStr = today();
-  const allExercises = Array.from(new Set(data.liftDays.flatMap((d) => d.exercises)));
+  // Every exercise ever logged, most recently done first, grouped
+  // case-insensitively (see exerciseKey), including ones no longer in any
+  // lift day, so swapping exercises around never hides old progress.
+  const liftHistory = new Map<string, { name: string; logs: typeof data.lifts }>();
+  for (const lift of data.lifts) {
+    const key = exerciseKey(lift.exerciseName);
+    const group = liftHistory.get(key) ?? { name: lift.exerciseName, logs: [] };
+    group.logs.push(lift);
+    liftHistory.set(key, group);
+  }
   const info = resolveDayEntry(data, todayStr);
   const otherLiftDays = data.liftDays.filter((d) => d.dayKey !== info.entry.dayKey);
+  // Cardio types the current template no longer schedules (e.g. bike over
+  // the winter) drop out of the suggestions list. Their history stays below
+  // and on Progress, and they can still be swapped in for a single day.
+  const scheduledTypes = new Set(data.cycleTemplate);
 
   const calendarMonth = dateOnly(todayStr);
   const year = calendarMonth.getUTCFullYear();
@@ -66,7 +81,7 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
 
   const calendarCells: CalendarCell[] = Array.from({ length: daysInMonth }, (_, i) => {
     const date = addDays(firstOfMonthStr, i);
-    const entry = effectiveEntryForDate(date, data.liftDays, data.cycleTemplate, data.scheduleOverrideByDate, data.profileSlug);
+    const entry = effectiveEntryForDate(date, data.liftDays, data.scheduleTemplates, data.scheduleOverrideByDate, data.profileSlug);
     const override = data.scheduleOverrideByDate.get(date) ?? null;
     const primary = describeEntry(entry);
     // Short runs get a small "(s)" marker in the calendar; long runs show the
@@ -130,23 +145,14 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
         {otherLiftDays.map((day) => (
           <div key={day.dayKey} className="mb-5">
             <div className="text-sm font-bold opacity-60 uppercase tracking-wide mb-1">{day.label}</div>
-            {day.exercises.map((name) => (
-              <LiftRow
-                key={name}
-                name={name}
-                lastLog={data.latestByExercise.get(name) ?? null}
-                isToday={false}
-                doneToday={false}
-                incrementLb={info.incrementLb(name)}
-              />
-            ))}
+            <LiftDaySlots data={data} slots={day.slots} dateStr={todayStr} isToday={false} />
           </div>
         ))}
 
         {!info.isRunDay && (
           <CardioRow label="Run" isToday={false} doneToday={false} lastLog={data.latestRun} suggestion={data.runSuggestion} cardioType="RUN" />
         )}
-        {!info.isBikeDay && (
+        {!info.isBikeDay && scheduledTypes.has("BIKE") && (
           <CardioRow label="Bike" isToday={false} doneToday={false} lastLog={data.latestBike} suggestion={data.bikeSuggestion} cardioType="BIKE" />
         )}
         {!info.isRowDay && (
@@ -239,21 +245,17 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
       <section>
         <h2 className="text-lg font-extrabold mb-3">Every logged lift</h2>
         {data.lifts.length === 0 && <p className="text-lg font-bold opacity-70">No lifts logged yet.</p>}
-        {allExercises
-          .filter((name) => data.latestByExercise.has(name))
-          .map((name) => (
-            <div key={name} className="py-3.5 border-b-2 border-theme-accent/15">
-              <div className="text-lg font-extrabold mb-1">{name}</div>
-              {data.lifts
-                .filter((l) => l.exerciseName === name)
-                .map((l) => (
-                  <div key={l.id} className="flex items-center justify-between gap-4 text-sm font-bold opacity-70">
-                    <span>{formatDateLabel(l.date)}</span>
-                    <span>{formatSetsLb(liftSets(l))}</span>
-                  </div>
-                ))}
-            </div>
-          ))}
+        {[...liftHistory.entries()].map(([key, { name, logs }]) => (
+          <div key={key} className="py-3.5 border-b-2 border-theme-accent/15">
+            <div className="text-lg font-extrabold mb-1">{name}</div>
+            {logs.map((l) => (
+              <div key={l.id} className="flex items-center justify-between gap-4 text-sm font-bold opacity-70">
+                <span>{formatDateLabel(l.date)}</span>
+                <span>{formatSetsLb(liftSets(l))}</span>
+              </div>
+            ))}
+          </div>
+        ))}
       </section>
 
       <section>
@@ -277,7 +279,7 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
   );
 }
 
-function EditView({ liftDays, cycleTemplate }: { liftDays: LiftDayDef[]; cycleTemplate: ScheduleDayType[] }) {
+function EditView({ liftDays, cycleTemplate, todaySlot }: { liftDays: LiftDayDef[]; cycleTemplate: ScheduleDayType[]; todaySlot: number }) {
   return (
     <div className="space-y-10">
       <div className="flex items-center justify-between mb-2">
@@ -290,15 +292,16 @@ function EditView({ liftDays, cycleTemplate }: { liftDays: LiftDayDef[]; cycleTe
       <div>
         <h2 className="text-lg font-extrabold mb-1">Two-week calendar</h2>
         <p className="text-xs font-semibold opacity-60 mb-4">
-          Rearrange which days are gym/run/bike. Which specific gym-day variant (and long run vs. 5k pace) lands on a
-          given slot still rotates automatically, continuing on from the previous cycle. Rest is a single floating day
-          per cycle, taken via the Rest button on whichever date you want it — not set here.
+          Rearrange which days are gym, run, bike or rest. Changes apply from today onward; past days keep the plan they
+          had. Which gym day (and long run vs. 5k pace) lands on each slot still rotates automatically, carrying on from
+          where it left off. To skip a single day, use the Rest button on that date instead.
         </p>
         <form action={updateScheduleTemplate} className="space-y-2">
           {cycleTemplate.map((type, slotIndex) => (
             <Row key={slotIndex}>
               <label htmlFor={`slot__${slotIndex}`} className="text-base font-bold opacity-70">
                 {cycleSlotLabel(slotIndex)}
+                {slotIndex === todaySlot && " · today"}
               </label>
               <select
                 id={`slot__${slotIndex}`}
@@ -306,11 +309,9 @@ function EditView({ liftDays, cycleTemplate }: { liftDays: LiftDayDef[]; cycleTe
                 defaultValue={type}
                 className="text-right text-base font-extrabold bg-transparent border-b-2 border-theme-accent/30 focus:border-theme-accent outline-none py-1"
               >
-                {/* "Other" is per-date only (see the calendar above) — not valid for the recurring template.
-                    "Rest" is the cycle's fixed last slot, plus any single date set to rest via the calendar's
-                    Rest button (a one-day override — see effectiveEntryForDate in lib/schedule.ts). */}
+                {/* "Other" is per-date only (see the calendar above) — not valid for the recurring template. */}
                 {(Object.keys(SCHEDULE_TYPE_LABEL) as ScheduleDayType[])
-                  .filter((t) => t !== "OTHER" && t !== "REST")
+                  .filter((t) => t !== "OTHER")
                   .map((t) => (
                     <option key={t} value={t}>
                       {SCHEDULE_TYPE_LABEL[t]}
@@ -341,12 +342,15 @@ function EditView({ liftDays, cycleTemplate }: { liftDays: LiftDayDef[]; cycleTe
                 defaultValue={day.label}
                 className="w-full text-lg font-extrabold bg-transparent border-b-2 border-theme-accent/30 focus:border-theme-accent outline-none py-1 mb-2"
               />
-              <p className="text-xs font-semibold opacity-60 mb-2">One exercise per line.</p>
+              <p className="text-xs font-semibold opacity-60 mb-2">
+                One line per body part, as <span className="font-extrabold">Body part: exercise | exercise</span>, to pick
+                the exercise on the day (the first is the default). A line with just an exercise name works too.
+              </p>
               <textarea
                 id={`exercises__${day.dayKey}`}
                 name={`exercises__${day.dayKey}`}
                 rows={6}
-                defaultValue={day.exercises.join("\n")}
+                defaultValue={formatLiftSlots(day.slots)}
                 className="w-full text-base font-semibold bg-transparent border-2 border-theme-accent/20 rounded-2xl px-3 py-2 focus:border-theme-accent outline-none"
               />
             </div>

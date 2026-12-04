@@ -13,6 +13,9 @@
 //   CardioLog), it just holds a meters value for these two types by
 //   convention rather than a unit conversion.
 
+import { kgToLb } from "@/lib/units";
+import type { LiftSetEntry } from "@/lib/types";
+
 const REP_FLOOR = 8;
 const REP_CEILING = 12;
 export const DEFAULT_WEIGHT_INCREMENT_LB = 5;
@@ -82,6 +85,18 @@ export function suggestNextAbs(last: { reps: number; sets: number } | null): Lif
     sets: last?.sets ?? 1,
     rationale: `Fixed at ${ABS_FIXED_WEIGHT_LB}lb — reps vary session to session, so log whatever you did.`,
   };
+}
+
+/**
+ * The target for an exercise's next session, from its last logged sets (in
+ * kg, as stored): Abs's fixed-weight reminder, otherwise double progression,
+ * or null for a lift that has never been logged. Shared by the Today card and
+ * the morning workout notification so both suggest the same numbers.
+ */
+export function suggestionForExercise(name: string, lastSets: LiftSetEntry[] | null, incrementLb: number = DEFAULT_WEIGHT_INCREMENT_LB): LiftSuggestion | null {
+  const lastSummary = lastSets ? summarizeLiftSession(lastSets.map((s) => ({ weightLb: kgToLb(s.weightKg), reps: s.reps }))) : null;
+  if (name === "Abs") return suggestNextAbs(lastSummary);
+  return lastSummary ? suggestNextLift(lastSummary, incrementLb) : null;
 }
 
 export function suggestNextRun(last: { distanceKm: number } | null): { distanceKm: number; rationale: string } {

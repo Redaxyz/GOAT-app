@@ -1,6 +1,7 @@
-import { effectiveEntryForDate, extraEntryForDate, type LiftDayDef, type RunVariant, type ScheduleEntry, type ScheduleOverrideInfo } from "@/lib/schedule";
+import { effectiveEntryForDate, extraEntryForDate, type LiftDayDef, type LiftSlot, type RunVariant, type ScheduleEntry, type ScheduleOverrideInfo } from "@/lib/schedule";
 import { DEFAULT_WEIGHT_INCREMENT_LB } from "@/lib/overload";
 import { toDateInputValue } from "@/lib/date";
+import { exerciseKey } from "@/lib/liftFormat";
 import type { FitnessData } from "@/lib/fitnessData";
 
 /**
@@ -28,6 +29,31 @@ export type DayEntryInfo = {
   incrementLb: (exerciseName: string) => number;
 };
 
+/** The most recent log of an exercise, matched case-insensitively (see exerciseKey). */
+export function latestLiftFor(data: FitnessData, name: string) {
+  return data.latestByExercise.get(exerciseKey(name)) ?? null;
+}
+
+/** Whether an exercise's most recent log is on `dateStr`. */
+export function liftLoggedOn(data: FitnessData, name: string, dateStr: string): boolean {
+  const log = latestLiftFor(data, name);
+  return log != null && toDateInputValue(log.date) === dateStr;
+}
+
+/** The weight jump to suggest for an exercise: the one last actually taken, or the 5lb default. */
+export function incrementFor(data: FitnessData, name: string): number {
+  return data.incrementByExercise.get(exerciseKey(name)) ?? DEFAULT_WEIGHT_INCREMENT_LB;
+}
+
+/**
+ * Which of a body-part slot's exercises to show first on a given day: the one
+ * already logged that day if any (so a finished slot shows what was actually
+ * done), otherwise the slot's first option, the day's default.
+ */
+export function defaultSlotOption(data: FitnessData, slot: LiftSlot, dateStr: string): string {
+  return slot.options.find((name) => liftLoggedOn(data, name, dateStr)) ?? slot.options[0];
+}
+
 function buildDayEntryInfo(data: FitnessData, dateStr: string, entry: ScheduleEntry, override: ScheduleOverrideInfo | null): DayEntryInfo {
   const liftDay = entry.dayKey ? data.liftDays.find((d) => d.dayKey === entry.dayKey) ?? null : null;
 
@@ -45,17 +71,14 @@ function buildDayEntryInfo(data: FitnessData, dateStr: string, entry: ScheduleEn
     bikedToday: data.latestBike != null && toDateInputValue(data.latestBike.date) === dateStr,
     rowedToday: data.latestRow != null && toDateInputValue(data.latestRow.date) === dateStr,
     swamToday: data.latestSwim != null && toDateInputValue(data.latestSwim.date) === dateStr,
-    loggedToday: (name: string) => {
-      const log = data.latestByExercise.get(name);
-      return log != null && toDateInputValue(log.date) === dateStr;
-    },
-    incrementLb: (name: string) => data.incrementByExercise.get(name) ?? DEFAULT_WEIGHT_INCREMENT_LB,
+    loggedToday: (name: string) => liftLoggedOn(data, name, dateStr),
+    incrementLb: (name: string) => incrementFor(data, name),
   };
 }
 
 /** Resolves the effective schedule entry (and today-specific "already logged?" flags) for one date. Works for any date, not just today. */
 export function resolveDayEntry(data: FitnessData, dateStr: string): DayEntryInfo {
-  const entry = effectiveEntryForDate(dateStr, data.liftDays, data.cycleTemplate, data.scheduleOverrideByDate, data.profileSlug);
+  const entry = effectiveEntryForDate(dateStr, data.liftDays, data.scheduleTemplates, data.scheduleOverrideByDate, data.profileSlug);
   const override = data.scheduleOverrideByDate.get(dateStr) ?? null;
   return buildDayEntryInfo(data, dateStr, entry, override);
 }

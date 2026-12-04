@@ -11,6 +11,15 @@ export function liftSets(lift: { sets: unknown }): LiftSetEntry[] {
   return lift.sets as LiftSetEntry[];
 }
 
+/**
+ * The key an exercise's history is looked up by: its name ignoring case and
+ * surrounding spaces, so e.g. "Bulgarian split squat" and "Bulgarian Split
+ * Squat" share one progress history. The logs keep their names as typed.
+ */
+export function exerciseKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
 export function formatSetsLb(sets: LiftSetEntry[]): string {
   return sets.map((s) => `${kgToLb(s.weightKg)}lb×${s.reps}`).join(", ");
 }
