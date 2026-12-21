@@ -26,6 +26,9 @@ const FRUIT_PER_100G = { protein: 0.9, carb: 15.5, fat: 0.3 };
 const EGG_PER_100G_COOKED = { protein: 12.6, carb: 1.2, fat: 9.6 }; // ~2 large eggs per 100g cooked
 const TOAST_PER_100G_BREAD = { protein: 12, carb: 50, fat: 4 }; // standard sandwich bread, ~25g/slice
 const AVOCADO_PER_100G = { protein: 2, carb: 8.5, fat: 14.7 };
+const WHOLE_MILK_PER_100G = { protein: 3.3, carb: 4.8, fat: 3.3 }; // ~240g (1 cup): 8P/12C/8F
+const SWEET_POTATO_PER_100G_COOKED = { protein: 2, carb: 20.7, fat: 0.2 }; // baked, skin on
+const RED_PEPPER_PER_100G = { protein: 1, carb: 6, fat: 0.3 }; // red bell pepper
 
 // Alternatives a logged item can be swapped for on a given day (see
 // MacroItem.slot/alternatives and FoodItemSwap) — same shape as a plan row's
@@ -521,7 +524,8 @@ export function getMealPlan(
 // Set 2026-12-21: from Jan 1 through Jun 1, 2027, the "ME" profile's plan
 // is the same every day: fruit for breakfast, then lunch and dinner each
 // 300g cooked 93/7 ground beef and 100g raw basmati rice (about 300g
-// cooked), with untracked vegetables. It replaces the weekly plan above for
+// cooked), with sweet potato and red pepper. A glass of whole milk with
+// breakfast. It replaces the weekly plan above for
 // those dates, and the standing per-weekday edits made to that plan don't
 // carry over to it; a single day's swaps and additions on Home still do.
 export const BEEF_RICE_FROM = "2027-01-01";
@@ -529,6 +533,9 @@ export const BEEF_RICE_TO = "2027-06-01";
 const BEEF_RICE_BEEF_G = 300;
 const BEEF_RICE_RICE_RAW_G = 100;
 const BEEF_RICE_FRUIT_G = 150;
+const BEEF_RICE_MILK_G = 240; // one glass
+const BEEF_RICE_SWEET_POTATO_G = 100; // cooked, per meal
+const BEEF_RICE_RED_PEPPER_G = 75; // about half a pepper, per meal
 
 export function beefRicePlanActive(profileSlug: string, isoDate: string): boolean {
   return profileSlug === "ME" && isoDate >= BEEF_RICE_FROM && isoDate <= BEEF_RICE_TO;
@@ -547,15 +554,20 @@ export function getBeefRicePlan(customFoods: CustomFoodRow[] = []) {
         slot: "carb",
         alternatives: carbAlternatives(customFoods),
       }),
+      row(day, key, "Sweet potato, cooked", "sweetPotato", BEEF_RICE_SWEET_POTATO_G, "g", SWEET_POTATO_PER_100G_COOKED, none),
+      row(day, key, "Red bell pepper", "redPepper", BEEF_RICE_RED_PEPPER_G, "g", RED_PEPPER_PER_100G, none),
     ];
-    const breakfast = [row(day, "breakfast", "Mixed fruit", "fruit", BEEF_RICE_FRUIT_G, "g", FRUIT_PER_100G, none)];
+    const breakfast = [
+      row(day, "breakfast", "Mixed fruit", "fruit", BEEF_RICE_FRUIT_G, "g", FRUIT_PER_100G, none),
+      row(day, "breakfast", "Whole milk (1 glass)", "wholeMilk", BEEF_RICE_MILK_G, "g", WHOLE_MILK_PER_100G, none),
+    ];
     const lunch = meal("lunch");
     const dinner = meal("dinner");
     return {
       day,
       breakfast,
       lunch,
-      lunchNote: "+ assorted vegetables (not tracked)",
+      lunchNote: "+ any other vegetables (not tracked)",
       dinner,
       removed: { breakfast: [] as MacroItem[], lunch: [] as MacroItem[], dinner: [] as MacroItem[] },
       total: sumMacros([breakfast, lunch, dinner]),
@@ -592,6 +604,9 @@ const GROCERY_DISPLAY: Record<string, { label: string; cookingYield?: number }> 
   fageYogurt: { label: "Fage Yogurt" },
   granola: { label: "Granola" },
   fruit: { label: "Mixed fruit" },
+  wholeMilk: { label: "Whole milk" },
+  sweetPotato: { label: "Sweet potato (cooked weight)" },
+  redPepper: { label: "Red bell pepper" },
   eggs: { label: "Eggs" },
   toast: { label: "Bread, toast" },
   avocado: { label: "Avocado" },
