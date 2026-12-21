@@ -11,6 +11,9 @@ import CardioChart from "@/app/components/CardioChart";
 import BmiCalculator from "@/app/components/BmiCalculator";
 import Row from "@/app/components/Row";
 import SubmitButton from "@/app/components/SubmitButton";
+import TextSizeSlider from "@/app/components/TextSizeSlider";
+import { cookies } from "next/headers";
+import { TEXT_SCALE_COOKIE, parseTextScale } from "@/lib/textScale";
 
 function toInputDate(date: Date | null): string {
   return date ? toDateInputValue(date) : "";
@@ -21,6 +24,7 @@ export default async function ProgressPage() {
 
   const todayStr = today();
   const monday = mondayOfWeek(todayStr);
+  const textScale = parseTextScale((await cookies()).get(TEXT_SCALE_COOKIE)?.value);
 
   const [
     logs,
@@ -388,6 +392,11 @@ export default async function ProgressPage() {
       <section>
         <h2 className="text-lg font-extrabold mb-3">Cardio trends</h2>
         <CardioChart runs={runPoints} bikes={bikePoints} />
+      </section>
+
+      <section>
+        <h2 className="text-lg font-extrabold mb-3">Text size</h2>
+        <TextSizeSlider initial={textScale} />
       </section>
     </div>
   );

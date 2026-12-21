@@ -101,7 +101,7 @@ textarea {
   text-transform: none;
 }
 .news-kicker {
-  font-size: 10px;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
@@ -110,7 +110,7 @@ textarea {
 .news-bottom-nav button {
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  font-size: 10px;
+  font-size: 0.7rem;
 }
 .news-bottom-nav .nav-home-chip {
   border-color: var(--theme-own);
@@ -146,7 +146,7 @@ html[data-dock="side"] #bottom-nav > div {
 html[data-dock="side"] #bottom-nav > div > * {
   flex: none;
   padding: 0.85rem 0.25rem;
-  font-size: 11px;
+  font-size: 0.75rem;
   line-height: 1;
 }
 /* Home is a plain icon like its neighbors in the strip, tinted when it's the page you're on. */

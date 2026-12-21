@@ -7,6 +7,7 @@ import LoginGate from "@/app/components/LoginGate";
 import { cookies } from "next/headers";
 import { getActiveProfileSlug } from "@/lib/session";
 import { DOCK_COOKIE } from "@/lib/sideDock";
+import { TEXT_SCALE_COOKIE, parseTextScale } from "@/lib/textScale";
 import DockMode from "@/app/components/DockMode";
 
 // The newspaper look (2026-12-21): a blackletter masthead, heavy serif
@@ -48,13 +49,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const slug = await getActiveProfileSlug();
   const mirrored = slug === "FRIEND";
   // The iPhone Duo puts the tab bar in its right-hand status strip (lib/sideDock.ts).
-  const duo = (await cookies()).get(DOCK_COOKIE)?.value === "side";
+  const cookieStore = await cookies();
+  const duo = cookieStore.get(DOCK_COOKIE)?.value === "side";
+  // The text size from the Progress tab's slider (lib/textScale.ts).
+  const textScale = parseTextScale(cookieStore.get(TEXT_SCALE_COOKIE)?.value);
 
   return (
     <html
       lang="en"
       className={`${newsBody.variable} ${newsHead.variable} ${newsMast.variable} ${geistMono.variable} antialiased`}
       data-dock={duo ? "side" : undefined}
+      style={{ fontSize: `${textScale * 100}%` }}
     >
       {/* min-h-dvh (not h-full/min-h-full) tracks the real, on-screen viewport
           as it shrinks for the mobile keyboard or browser chrome — the static
