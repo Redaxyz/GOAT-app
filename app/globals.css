@@ -72,3 +72,19 @@ html[data-dock="side"] #bottom-nav [aria-current="page"] {
   background: color-mix(in srgb, var(--theme-accent) 16%, transparent);
   border-radius: 0.6rem;
 }
+/* Touch screens: nothing may make the page wider than the screen (iOS then
+   lets the whole page slide sideways and fixed things stop lining up), and
+   no rubber-band bounce past the top or bottom (iOS drags fixed bars along
+   with it). Same as the MOS scheduling app. */
+@media (pointer: coarse) {
+  html,
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+  }
+}
+/* The strip dock is pinned to the screen, whatever else applies. */
+html[data-dock="side"] #bottom-nav {
+  position: fixed;
+  height: 100dvh;
+}

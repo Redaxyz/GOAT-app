@@ -32,6 +32,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Never zoomed in or out (iOS zooms in on its own when a small input gets
+  // focus): a zoomed page is where the fixed tab bar starts scrolling along
+  // with everything else instead of staying put. Same fix as the MOS
+  // scheduling app.
+  minimumScale: 1,
+  maximumScale: 1,
   viewportFit: "cover",
 };
 
