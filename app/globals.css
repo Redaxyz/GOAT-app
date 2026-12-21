@@ -172,3 +172,9 @@ html[data-dock="side"] #bottom-nav {
   position: fixed;
   height: 100dvh;
 }
+/* Home's box is filled only when it's the page you're on, outlined otherwise. */
+.news-bottom-nav a:not([aria-current]) .nav-home-chip {
+  background: var(--theme-own);
+  color: var(--theme-accent);
+  border: 1px solid var(--theme-accent);
+}
