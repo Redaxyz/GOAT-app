@@ -1,6 +1,6 @@
 // Reda's 2027 training plan (the "ME" profile only), set 2026-12-21:
 //
-//   Jan 1 - Feb 28: gym Mon (Front 1), Tue (Back 1), Wed (Front 2),
+//   Dec 28 - Feb 28: gym Mon (Front 1), Tue (Back 1), Wed (Front 2),
 //                   Thu (Back 2); Fri rest; Sat 5k tempo; Sun long run.
 //   From Mar 1:     Mon gym front, Tue short run, Wed gym back, Thu swim,
 //                   Fri rest, Sat bike, Sun long run. The front and back
@@ -19,7 +19,7 @@ import { daysBetween } from "@/lib/date";
 import type { ScheduleDayType, CycleTemplateVersion } from "@/lib/schedule";
 import type { ProfileSlug } from "@/lib/types";
 
-export const PLAN_START = "2027-01-01";
+export const PLAN_START = "2026-12-28"; // moved up from Jan 1 at the user's request (2026-12-21)
 export const SPRING_START = "2027-03-01"; // a Monday
 
 export function planActive(profileSlug: ProfileSlug, isoDate: string): boolean {
