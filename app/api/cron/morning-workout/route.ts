@@ -59,7 +59,7 @@ export async function GET(request: Request) {
     }
 
     const data = await getFitnessData(profile.id, slug);
-    const message = buildMorningWorkoutMessage(data, dateStr);
+    const message = buildMorningWorkoutMessage(data, dateStr, profile.morningMessage);
     if (dryRun) {
       results.push({ profile: slug, status: "dry run", ...message });
       continue;

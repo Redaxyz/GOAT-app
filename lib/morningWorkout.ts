@@ -72,7 +72,7 @@ function nextWorkoutLine(data: FitnessData, dateStr: string): string | null {
   return null;
 }
 
-export function buildMorningWorkoutMessage(data: FitnessData, dateStr: string): MorningWorkoutMessage {
+export function buildMorningWorkoutMessage(data: FitnessData, dateStr: string, note?: string | null): MorningWorkoutMessage {
   const [primary, secondary] = resolveDayEntries(data, dateStr);
   const isRest = primary.entry.type === "REST" && !secondary;
 
@@ -91,6 +91,9 @@ export function buildMorningWorkoutMessage(data: FitnessData, dateStr: string): 
       lines.push("", `Also: ${activityName(secondary)}`, ...activityLines(data, secondary, dateStr));
     }
   }
+
+  // The profile's own line (set on the Fitness tab), last.
+  if (note?.trim()) lines.push("", note.trim());
 
   const tags = [activityTag(primary), ...(secondary ? [activityTag(secondary)] : [])];
   return { title, body: lines.join("\n"), tags: [...new Set(tags)] };

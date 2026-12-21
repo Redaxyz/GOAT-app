@@ -31,6 +31,16 @@ function optionalString(formData: FormData, key: string): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+/** Saves the profile's own line for the 7 AM workout notification; blank clears it. */
+export async function setMorningMessage(formData: FormData) {
+  const profile = await getActiveProfile();
+  if (!profile) throw new Error("No active profile");
+  const raw = formData.get("morningMessage");
+  const text = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
+  await prisma.profile.update({ where: { id: profile.id }, data: { morningMessage: text || null } });
+  revalidatePath("/fitness");
+}
+
 export async function selectProfile(slug: ProfileSlug) {
   await ensureProfilesSeeded();
   await setActiveProfileCookie(slug);

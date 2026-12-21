@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireActiveProfile } from "@/lib/session";
-import { submitLift, updateWorkoutDayPlans, addWorkoutDay, updateScheduleTemplate } from "@/app/actions";
+import { submitLift, updateWorkoutDayPlans, addWorkoutDay, updateScheduleTemplate, setMorningMessage } from "@/app/actions";
 import { MAX_LIFT_SETS } from "@/lib/overload";
 import { getFitnessData } from "@/lib/fitnessData";
 import { resolveDayEntry, runTargetFor } from "@/lib/fitnessView";
@@ -161,6 +161,24 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
         {!info.isSwimDay && (
           <CardioRow label="Swim" isToday={false} doneToday={false} lastLog={data.latestSwim} suggestion={data.swimSuggestion} cardioType="SWIM" />
         )}
+      </section>
+
+      <section>
+        <h2 className="text-lg font-extrabold mb-1">Morning notification</h2>
+        <p className="text-sm font-semibold opacity-70 mb-3">
+          Sent at 7 AM with the day&apos;s workout. Anything you write here goes at the end of it, every day, until you change it.
+        </p>
+        <form action={setMorningMessage} className="space-y-3">
+          <textarea
+            name="morningMessage"
+            defaultValue={profile.morningMessage ?? ""}
+            maxLength={500}
+            rows={3}
+            placeholder="e.g. Magnesium and omega-3 with breakfast."
+            className="w-full rounded-2xl border-2 border-theme-accent/30 bg-transparent p-3 font-semibold"
+          />
+          <SubmitButton className="px-4 py-2 rounded-full bg-theme-accent text-white font-extrabold active:scale-95 transition">Save message</SubmitButton>
+        </form>
       </section>
 
       <section className="grid sm:grid-cols-2 gap-x-10 gap-y-10">

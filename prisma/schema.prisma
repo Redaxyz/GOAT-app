@@ -34,6 +34,9 @@ model Profile {
   goalWeightKg   Float?
   goalDate       DateTime? // trip date, e.g. 2027-03-01
 
+  // A line of the profile's own, added to the 7 AM workout notification.
+  morningMessage String?
+
   dailyCheckIns        DailyCheckIn[]
   weightLogs           WeightLog[]
   liftLogs             LiftLog[]
