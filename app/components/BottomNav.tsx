@@ -31,7 +31,7 @@ export default function BottomNav({ mirrored }: { mirrored: boolean }) {
   return (
     <nav
       id="bottom-nav"
-      className="fixed bottom-0 inset-x-0 z-40 border-t-2 border-theme-accent/15 bg-background"
+      className="news-bottom-nav fixed bottom-0 inset-x-0 z-40 border-t-4 border-double border-theme-accent bg-background"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="max-w-3xl mx-auto flex items-start">

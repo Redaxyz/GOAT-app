@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --theme-own: #E6D299;
-  --theme-accent: #1c3f9c;
+  --theme-own: #000000;
+  --theme-accent: #ffffff;
+  color-scheme: dark;
   --background: var(--theme-own);
   --foreground: var(--theme-accent);
 }
@@ -12,14 +13,97 @@
   --color-foreground: var(--foreground);
   --color-theme-own: var(--theme-own);
   --color-theme-accent: var(--theme-accent);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-news-body);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-news-body), Georgia, "Times New Roman", serif;
+}
+
+/* ============================================================
+   The newspaper look (2026-12-21): white ink on black newsprint.
+   Headlines in a heavy serif, everything else in a book serif,
+   square corners, no drop shadows, rules instead of cards, and
+   buttons set like small-caps labels in a box.
+   ============================================================ */
+*,
+::before,
+::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+h1,
+h2,
+h3,
+.font-extrabold,
+.font-black {
+  font-family: var(--font-news-head), Georgia, "Times New Roman", serif;
+  font-weight: 900;
+  letter-spacing: -0.005em;
+}
+/* Page headlines: big, with a hairline under them. */
+main h1 {
+  font-size: 2.1rem;
+  line-height: 1.05;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--theme-accent);
+  margin-bottom: 1rem;
+}
+/* Section heads: a double rule above, set in caps like a newspaper section. */
+main h2 {
+  border-top: 4px double var(--theme-accent);
+  padding-top: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+/* Buttons and pills read as boxed small caps. */
+button,
+[type="submit"],
+.news-label {
+  font-family: var(--font-news-body), Georgia, serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8em;
+}
+/* Numbers line up in columns like a box score. */
+table,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+input,
+select,
+textarea {
+  font-family: var(--font-news-body), Georgia, serif;
+}
+::placeholder {
+  font-style: italic;
+}
+/* The masthead (app/components/Nav.tsx). */
+.masthead-title {
+  font-family: var(--font-news-mast), "Old English Text MT", serif;
+  font-weight: 400;
+  font-size: clamp(2.75rem, 13vw, 4.5rem);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.news-kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+/* Tab bar labels in the same small caps; Home's chip is a plain white box. */
+.news-bottom-nav a,
+.news-bottom-nav button {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 10px;
+}
+.news-bottom-nav .nav-home-chip {
+  border-color: var(--theme-own);
 }
 
 /* iPhone Duo, open or closed (see lib/sideDock.ts): iOS keeps its status bar

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Libre_Baskerville, Playfair_Display, UnifrakturMaguntia } from "next/font/google";
 import "./globals.css";
 import Nav from "@/app/components/Nav";
 import BottomNav from "@/app/components/BottomNav";
@@ -9,13 +9,12 @@ import { cookies } from "next/headers";
 import { getActiveProfileSlug } from "@/lib/session";
 import { DOCK_COOKIE } from "@/lib/sideDock";
 import DockMode from "@/app/components/DockMode";
-import { getThemeColors } from "@/lib/theme";
-import { today } from "@/lib/date";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+// The newspaper look (2026-12-21): a blackletter masthead, heavy serif
+// headlines and a book serif for everything else, white on black.
+const newsBody = Libre_Baskerville({ variable: "--font-news-body", weight: ["400", "700"], subsets: ["latin"] });
+const newsHead = Playfair_Display({ variable: "--font-news-head", weight: ["700", "900"], subsets: ["latin"] });
+const newsMast = UnifrakturMaguntia({ variable: "--font-news-mast", weight: ["400"], subsets: ["latin"] });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -32,6 +31,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#000000",
   // Never zoomed in or out (iOS zooms in on its own when a small input gets
   // focus): a zoomed page is where the fixed tab bar starts scrolling along
   // with everything else instead of staying put. Same fix as the MOS
@@ -43,8 +43,8 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const slug = await getActiveProfileSlug();
-  const theme = getThemeColors(slug, today());
-  const themeStyle = { "--theme-own": theme.own, "--theme-accent": theme.accent } as CSSProperties;
+  // White on black (was a daily pastel, see lib/theme.ts): --theme-own is the page, --theme-accent the ink.
+  const themeStyle = { "--theme-own": "#000000", "--theme-accent": "#ffffff" } as CSSProperties;
   const mirrored = slug === "FRIEND";
   // The iPhone Duo puts the tab bar in its right-hand status strip (lib/sideDock.ts).
   const duo = (await cookies()).get(DOCK_COOKIE)?.value === "side";
@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      className={`${newsBody.variable} ${newsHead.variable} ${newsMast.variable} ${geistMono.variable} antialiased`}
       style={themeStyle}
       data-dock={duo ? "side" : undefined}
     >
