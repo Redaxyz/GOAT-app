@@ -5,6 +5,7 @@
 
 import { daysBetween, addDays, dateOnly } from "@/lib/date";
 import type { ProfileSlug } from "@/lib/types";
+import { PLAN_RUN_VARIANT_BY_WEEKDAY, PLAN_START, PLAN_TEMPLATES, planActive, planLiftDayKey } from "@/lib/trainingPlan";
 
 export type DayKey = string;
 
@@ -159,8 +160,20 @@ function resolveSlots(rows: { slotIndex: number; dayType: string }[]): ScheduleD
   return DEFAULT_CYCLE_TYPE_TEMPLATE.map((defaultType, i) => bySlot.get(i) ?? defaultType);
 }
 
-/** A profile's saved template versions, oldest first. With nothing saved, or nothing saved as early as CYCLE_ANCHOR, the built-in default covers everything before the first saved version. */
-export function resolveCycleTemplates(rows: { slotIndex: number; dayType: string; effectiveFrom: string }[]): CycleTemplateVersion[] {
+/**
+ * A profile's saved template versions, oldest first. With nothing saved, or nothing saved as early as CYCLE_ANCHOR, the built-in default covers everything before the first saved version.
+ * For "ME", the 2027 training plan's versions (lib/trainingPlan.ts) slot in by date too; a version saved on the same date wins.
+ */
+export function resolveCycleTemplates(rows: { slotIndex: number; dayType: string; effectiveFrom: string }[], profileSlug?: ProfileSlug): CycleTemplateVersion[] {
+  const saved = resolveSavedTemplates(rows);
+  if (profileSlug !== "ME") return saved;
+  const savedDates = new Set(saved.map((v) => v.effectiveFrom));
+  return [...saved, ...PLAN_TEMPLATES.filter((v) => !savedDates.has(v.effectiveFrom)).map((v) => ({ ...v, template: [...v.template] }))].sort((a, b) =>
+    a.effectiveFrom < b.effectiveFrom ? -1 : a.effectiveFrom > b.effectiveFrom ? 1 : 0
+  );
+}
+
+function resolveSavedTemplates(rows: { slotIndex: number; dayType: string; effectiveFrom: string }[]): CycleTemplateVersion[] {
   const byStart = new Map<string, { slotIndex: number; dayType: string }[]>();
   for (const row of rows) {
     const start = row.effectiveFrom < CYCLE_ANCHOR ? CYCLE_ANCHOR : row.effectiveFrom;
@@ -261,9 +274,9 @@ const GYM_ROTATION_OFFSET = 2;
 // Sunday SHORT doesn't reclassify any past run.
 const RUN_VARIANT_BY_WEEKDAY: RunVariant[] = ["LONG", "LONG", "SHORT", "SHORT", "LONG", "LONG", "SHORT"]; // Mon, Tue, Wed, Thu, Fri, Sat, Sun
 
-/** The run variant for base-template slot `i` (0 = Monday of week 1) — a pure function of its weekday, so it never drifts cycle to cycle. */
-function runVariantForBaseSlot(i: number): RunVariant {
-  return RUN_VARIANT_BY_WEEKDAY[i % 7];
+/** The run variant for base-template slot `i` (0 = Monday of week 1) — a pure function of its weekday, so it never drifts cycle to cycle. From the 2027 plan on, its own weekday table applies (Saturday tempo, Sunday long, Tuesday short). */
+function runVariantForBaseSlot(i: number, isoDate: string): RunVariant {
+  return isoDate >= PLAN_START ? PLAN_RUN_VARIANT_BY_WEEKDAY[i % 7] : RUN_VARIANT_BY_WEEKDAY[i % 7];
 }
 
 /**
@@ -283,11 +296,14 @@ export function templateEntryForDate(
   const slot = cycleSlotForDate(isoDate);
   const type = templateForDate(isoDate, templates)[slot];
   if (type === "GYM") {
+    // The 2027 plan fixes which lift day each gym weekday gets.
+    const planned = planActive(profileSlug, isoDate) ? planLiftDayKey(isoDate) : null;
+    if (planned && liftDays.some((d) => d.dayKey === planned)) return { type: "GYM", dayKey: planned };
     const globalRank = gymSlotsBefore(isoDate, templates) + (profileSlug === "ME" ? GYM_ROTATION_OFFSET : 0);
     return { type: "GYM", dayKey: gymDayKeyForGlobalRank(globalRank, liftDays) };
   }
   if (type === "RUN") {
-    return { type: "RUN", dayKey: null, runVariant: profileSlug === "ME" ? runVariantForBaseSlot(slot) : null };
+    return { type: "RUN", dayKey: null, runVariant: profileSlug === "ME" ? runVariantForBaseSlot(slot, isoDate) : null };
   }
   return { type, dayKey: null };
 }

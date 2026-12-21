@@ -3,6 +3,21 @@ import { DEFAULT_WEIGHT_INCREMENT_LB } from "@/lib/overload";
 import { toDateInputValue } from "@/lib/date";
 import { exerciseKey } from "@/lib/liftFormat";
 import type { FitnessData } from "@/lib/fitnessData";
+import { planActive, planBikeTarget, planRunTarget } from "@/lib/trainingPlan";
+
+/**
+ * The distance target for a run or ride on a date: the 2027 plan's own
+ * number when it covers that date (lib/trainingPlan.ts), otherwise the usual
+ * progressive-overload suggestion.
+ */
+export function runTargetFor(data: FitnessData, dateStr: string, variant: RunVariant | null): { distanceKm: number; rationale: string } {
+  if (planActive(data.profileSlug, dateStr)) return planRunTarget(dateStr, variant);
+  return variant === "LONG" ? data.longRunSuggestion : data.runSuggestion;
+}
+
+export function bikeTargetFor(data: FitnessData, dateStr: string): { distanceKm: number; rationale: string } {
+  return (planActive(data.profileSlug, dateStr) ? planBikeTarget(dateStr) : null) ?? data.bikeSuggestion;
+}
 
 /**
  * Pure view logic over FitnessData, kept out of lib/fitnessData.ts (which

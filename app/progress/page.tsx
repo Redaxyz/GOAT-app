@@ -4,7 +4,7 @@ import { submitWeight, updateProfileSettings } from "@/app/actions";
 import { computePace, buildCardioPoints, buildGymDayVolumes } from "@/lib/progress";
 import { today, toDateInputValue, addDays, daysBetween, mondayOfWeek, weekdayName, dateOnly, formatDateLabel } from "@/lib/date";
 import { cmToFeetInches, kgToLb, formatPace } from "@/lib/units";
-import { getMealPlan, buildOverrideMap, buildMealPlanSwapMap, buildFoodSwapMap, applyDailyModifications, type MealKey } from "@/lib/nutrition";
+import { getMealPlan, getBeefRicePlan, beefRicePlanActive, buildOverrideMap, buildMealPlanSwapMap, buildFoodSwapMap, applyDailyModifications, type MealKey } from "@/lib/nutrition";
 import { buildFoodLogMap, getLoggedItems, sumLoggedMacros } from "@/lib/foodLog";
 import WeightChart from "@/app/components/WeightChart";
 import CardioChart from "@/app/components/CardioChart";
@@ -83,6 +83,9 @@ export default async function ProgressPage() {
   const mealPlanByDay = new Map<string, ReturnType<typeof getMealPlan>[number]>(
     getMealPlan(overrides, weekdaySwaps, customFoodItems, extraItemRows, standingRemovalRows).map((d) => [d.day, d])
   );
+  // Dates on the ground beef and rice plan use it instead, without the weekly plan's standing edits.
+  const beefRiceByDay = new Map(getBeefRicePlan(customFoodItems).map((d) => [d.day, d]));
+  const noOverrides = new Map<string, number>();
   const burnedByDate = new Map(checkIns.map((c) => [toDateInputValue(c.date), c.bmrReadingKcal]));
   const stuckToMealPlanByDate = new Map(checkIns.map((c) => [toDateInputValue(c.date), c.stuckToMealPlan]));
 
@@ -95,7 +98,8 @@ export default async function ProgressPage() {
   for (let i = 0; i < 7; i++) {
     const d = addDays(monday, i);
     const burned = d <= todayStr ? burnedByDate.get(d) : null;
-    const dayPlan = mealPlanByDay.get(weekdayName(d));
+    const beefRice = beefRicePlanActive(profile.slug, d);
+    const dayPlan = (beefRice ? beefRiceByDay : mealPlanByDay).get(weekdayName(d));
     // A day marked "didn't stick to the meal plan" means that day's logged
     // food isn't a reliable read of what was actually eaten — voiding both
     // sides (burned and eaten) rather than just eaten, since a deficit built
@@ -118,7 +122,7 @@ export default async function ProgressPage() {
     const foodLogMap = buildFoodLogMap(weekFoodLogRows.filter((r) => toDateInputValue(r.date) === d));
     const mealGroups: { meal: MealKey; items: typeof dayPlan.breakfast }[] = (["breakfast", "lunch", "dinner"] as const).map((meal) => ({
       meal,
-      items: applyDailyModifications(dayPlan[meal], meal, dayPlan.day, dateSwaps, overrides, customFoodItems, dateExtras, dateRemovals, standingRemovalRows),
+      items: applyDailyModifications(dayPlan[meal], meal, dayPlan.day, dateSwaps, beefRice ? noOverrides : overrides, customFoodItems, dateExtras, dateRemovals, beefRice ? [] : standingRemovalRows),
     }));
     const eaten = sumLoggedMacros(getLoggedItems(mealGroups, foodLogMap));
 

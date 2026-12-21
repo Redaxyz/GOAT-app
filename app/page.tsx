@@ -4,7 +4,7 @@ import { submitCheckIn, markFoodLogComplete, clearFoodLogComplete } from "@/app/
 import { today, addDays, isSunday, weekdayName, dateOnly, formatDateLabel } from "@/lib/date";
 import { kgToLb } from "@/lib/units";
 import { getFitnessData } from "@/lib/fitnessData";
-import { getMealPlan, buildOverrideMap, buildFoodSwapMap, buildMealPlanSwapMap, applyDailyModifications, sumMacros, type MealKey } from "@/lib/nutrition";
+import { mealPlanForDate, beefRicePlanActive, buildOverrideMap, buildFoodSwapMap, buildMealPlanSwapMap, applyDailyModifications, sumMacros, type MealKey } from "@/lib/nutrition";
 import { foodLogKey } from "@/lib/foodLog";
 import type { ProfileSlug } from "@/lib/types";
 import Link from "next/link";
@@ -130,9 +130,12 @@ async function FoodAndWorkoutSections({
     prisma.mealPlanItemRemoval.findMany({ where: { profileId, day: weekday } }),
   ]);
 
-  const overrides = buildOverrideMap(overrideRows);
+  // The ground beef and rice plan ignores the weekly plan's standing edits (see lib/nutrition.ts).
+  const beefRice = beefRicePlanActive(profileSlug, dateStr);
+  const overrides = beefRice ? new Map<string, number>() : buildOverrideMap(overrideRows);
   const weekdaySwaps = buildMealPlanSwapMap(weekdaySwapRows);
-  const dayPlan = getMealPlan(overrides, weekdaySwaps, customFoodItems, extraItemRows, standingRemovalRows).find((d) => d.day === weekday);
+  const standingRemovals = beefRice ? [] : standingRemovalRows;
+  const dayPlan = mealPlanForDate(dateStr, profileSlug, overrides, weekdaySwaps, customFoodItems, extraItemRows, standingRemovals).find((d) => d.day === weekday);
 
   const initialFoodLog: Record<string, number> = {};
   for (const row of foodLogRows) initialFoodLog[foodLogKey(row.meal as MealKey, row.groceryId)] = row.amountG;
@@ -143,13 +146,13 @@ async function FoodAndWorkoutSections({
   // makeFullySwappable.
   const dateSwaps = buildFoodSwapMap(weekday, dateSwapRows);
   const breakfast = dayPlan
-    ? applyDailyModifications(dayPlan.breakfast, "breakfast", weekday, dateSwaps, overrides, customFoodItems, dateExtraRows, removalRows, standingRemovalRows)
+    ? applyDailyModifications(dayPlan.breakfast, "breakfast", weekday, dateSwaps, overrides, customFoodItems, dateExtraRows, removalRows, standingRemovals)
     : [];
   const lunch = dayPlan
-    ? applyDailyModifications(dayPlan.lunch, "lunch", weekday, dateSwaps, overrides, customFoodItems, dateExtraRows, removalRows, standingRemovalRows)
+    ? applyDailyModifications(dayPlan.lunch, "lunch", weekday, dateSwaps, overrides, customFoodItems, dateExtraRows, removalRows, standingRemovals)
     : [];
   const dinner = dayPlan
-    ? applyDailyModifications(dayPlan.dinner, "dinner", weekday, dateSwaps, overrides, customFoodItems, dateExtraRows, removalRows, standingRemovalRows)
+    ? applyDailyModifications(dayPlan.dinner, "dinner", weekday, dateSwaps, overrides, customFoodItems, dateExtraRows, removalRows, standingRemovals)
     : [];
   const dayTotal = sumMacros([breakfast, lunch, dinner]);
 

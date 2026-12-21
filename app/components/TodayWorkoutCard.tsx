@@ -6,7 +6,7 @@ import { suggestionForExercise, MAX_LIFT_SETS, type LiftSuggestion } from "@/lib
 import { SCHEDULE_TYPE_LABEL, RUN_VARIANT_LABEL, type ScheduleDayType, type LiftSlot } from "@/lib/schedule";
 import { formatDateLabel, dateOnly } from "@/lib/date";
 import type { FitnessData } from "@/lib/fitnessData";
-import { resolveDayEntries, latestLiftFor, liftLoggedOn, incrementFor, defaultSlotOption, type DayEntryInfo } from "@/lib/fitnessView";
+import { resolveDayEntries, runTargetFor, bikeTargetFor, latestLiftFor, liftLoggedOn, incrementFor, defaultSlotOption, type DayEntryInfo } from "@/lib/fitnessView";
 import { liftSets, formatSetsLb } from "@/lib/liftFormat";
 import SubmitButton from "@/app/components/SubmitButton";
 
@@ -73,7 +73,7 @@ function ActivityBlock({ data, info, dateStr }: { data: FitnessData; info: DayEn
           isToday
           doneToday={info.ranToday}
           lastLog={data.latestRun}
-          suggestion={info.runVariant === "LONG" ? data.longRunSuggestion : data.runSuggestion}
+          suggestion={runTargetFor(data, dateStr, info.runVariant)}
           logForm
           dateStr={dateStr}
           cardioType="RUN"
@@ -86,7 +86,7 @@ function ActivityBlock({ data, info, dateStr }: { data: FitnessData; info: DayEn
           isToday
           doneToday={info.bikedToday}
           lastLog={data.latestBike}
-          suggestion={data.bikeSuggestion}
+          suggestion={bikeTargetFor(data, dateStr)}
           logForm
           dateStr={dateStr}
           cardioType="BIKE"

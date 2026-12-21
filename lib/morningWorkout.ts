@@ -2,7 +2,7 @@ import { RUN_VARIANT_LABEL } from "@/lib/schedule";
 import { suggestionForExercise } from "@/lib/overload";
 import { liftSets } from "@/lib/liftFormat";
 import { addDays, weekdayName } from "@/lib/date";
-import { resolveDayEntry, resolveDayEntries, latestLiftFor, type DayEntryInfo } from "@/lib/fitnessView";
+import { resolveDayEntry, resolveDayEntries, latestLiftFor, runTargetFor, bikeTargetFor, type DayEntryInfo } from "@/lib/fitnessView";
 import type { FitnessData } from "@/lib/fitnessData";
 
 /**
@@ -37,7 +37,7 @@ function activityTag(info: DayEntryInfo): string {
 }
 
 /** The detail lines under an activity: each exercise's target for a lift day, or the distance target for cardio. */
-function activityLines(data: FitnessData, info: DayEntryInfo): string[] {
+function activityLines(data: FitnessData, info: DayEntryInfo, dateStr: string): string[] {
   if (info.liftDay) {
     // One line per body part, with the day's default exercise for it and
     // that exercise's target, e.g. "• Chest (Dumbbell bench): 50lb × 9 × 3".
@@ -51,10 +51,12 @@ function activityLines(data: FitnessData, info: DayEntryInfo): string[] {
   }
   if (info.isGenericGymDay) return ["No preset exercise list, so log whatever you lift."];
   if (info.isRunDay) {
-    const suggestion = info.runVariant === "LONG" ? data.longRunSuggestion : data.runSuggestion;
-    return [`Target: ${suggestion.distanceKm}km`];
+    return [`Target: ${runTargetFor(data, dateStr, info.runVariant).distanceKm}km`];
   }
-  if (info.isBikeDay) return [`Target: ${data.bikeSuggestion.distanceKm}km`];
+  if (info.isBikeDay) {
+    const target = bikeTargetFor(data, dateStr);
+    return [`Target: ${target.distanceKm}km`, ...(target === data.bikeSuggestion ? [] : [target.rationale])];
+  }
   if (info.isRowDay) return [`Target: ${data.rowSuggestion.distanceKm}m`];
   if (info.isSwimDay) return [`Target: ${data.swimSuggestion.distanceKm}m`];
   return [];
@@ -84,9 +86,9 @@ export function buildMorningWorkoutMessage(data: FitnessData, dateStr: string): 
     const next = nextWorkoutLine(data, dateStr);
     if (next) lines.push(next);
   } else {
-    lines.push(...activityLines(data, primary));
+    lines.push(...activityLines(data, primary, dateStr));
     if (secondary) {
-      lines.push("", `Also: ${activityName(secondary)}`, ...activityLines(data, secondary));
+      lines.push("", `Also: ${activityName(secondary)}`, ...activityLines(data, secondary, dateStr));
     }
   }
 

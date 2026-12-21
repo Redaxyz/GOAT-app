@@ -1,6 +1,7 @@
 import { requireActiveProfile } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { getGroceryList, getMealPlan, buildOverrideMap, buildMealPlanSwapMap } from "@/lib/nutrition";
+import { getGroceryList, getMealPlan, buildOverrideMap, buildMealPlanSwapMap, getBeefRicePlan, beefRicePlanActive, groceryListFor, BEEF_RICE_FROM, BEEF_RICE_TO, type MacroItem } from "@/lib/nutrition";
+import { addDays, dateOnly, formatDateLabel, today } from "@/lib/date";
 import { deleteCustomFoodItem } from "@/app/actions";
 import EditableMealPlan from "@/app/components/EditableMealPlan";
 import AddCustomFoodForm from "@/app/components/AddCustomFoodForm";
@@ -22,8 +23,83 @@ export default async function GroceryPage() {
   const groceryList = getGroceryList(overrides, swaps, customFoodItems, extraItemRows, removalRows);
   const mealPlan = getMealPlan(overrides, swaps, customFoodItems, extraItemRows, removalRows);
 
+  // The ground beef and rice plan (lib/nutrition.ts): shown instead while it's
+  // on, and as an upcoming list in the two weeks before it starts.
+  const todayStr = today();
+  const beefRiceNow = beefRicePlanActive(profile.slug, todayStr);
+  const beefRiceSoon = !beefRiceNow && beefRicePlanActive(profile.slug, BEEF_RICE_FROM) && todayStr < BEEF_RICE_FROM && addDays(todayStr, 14) >= BEEF_RICE_FROM;
+  if (beefRiceNow || beefRiceSoon) {
+    const plan = getBeefRicePlan(customFoodItems);
+    const block = <BeefRiceSection days={plan} upcoming={beefRiceSoon} />;
+    if (beefRiceNow) return <div className="space-y-10">{block}<MyFoods customFoodItems={customFoodItems} /></div>;
+    return (
+      <div className="space-y-10">
+        {block}
+        <CurrentPlan groceryList={groceryList} mealPlan={mealPlan} overrideRows={overrideRows} customFoodItems={customFoodItems} />
+        <MyFoods customFoodItems={customFoodItems} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-10">
+      <CurrentPlan groceryList={groceryList} mealPlan={mealPlan} overrideRows={overrideRows} customFoodItems={customFoodItems} />
+      <MyFoods customFoodItems={customFoodItems} />
+    </div>
+  );
+}
+
+function BeefRiceSection({ days, upcoming }: { days: ReturnType<typeof getBeefRicePlan>; upcoming: boolean }) {
+  const list = groceryListFor(days);
+  const one = days[0];
+  const range = `${formatDateLabel(dateOnly(BEEF_RICE_FROM))} – ${formatDateLabel(dateOnly(BEEF_RICE_TO))}`;
+  const meals: { label: string; items: MacroItem[] }[] = [
+    { label: "Breakfast", items: one.breakfast },
+    { label: "Lunch", items: one.lunch },
+    { label: "Dinner", items: one.dinner },
+  ];
+  return (
+    <section>
+      <h1 className="text-2xl font-extrabold mb-1">{upcoming ? `From ${formatDateLabel(dateOnly(BEEF_RICE_FROM))}: ground beef and rice` : "Grocery list"}</h1>
+      <p className="text-xs font-semibold opacity-50 mb-2">
+        The same every day, {range}. A week&apos;s shopping{upcoming ? " for it" : ""}:
+      </p>
+      <div>
+        <MacroHeaderRow />
+        {list.map((row) => (
+          <MacroRow key={row.item} item={row.item} amount={row.amount} unit={row.unit} carbG={row.carbG} proteinG={row.proteinG} fatG={row.fatG} />
+        ))}
+      </div>
+      <h2 className="text-lg font-extrabold mt-6 mb-1">Every day</h2>
+      <p className="text-sm font-semibold opacity-70 mb-2">
+        {Math.round(one.total.proteinG)}P {Math.round(one.total.carbG)}C {Math.round(one.total.fatG)}F, about{" "}
+        {Math.round(one.total.proteinG * 4 + one.total.carbG * 4 + one.total.fatG * 9)} cal, plus vegetables. Swap or add to a single day from Home.
+      </p>
+      {meals.map((m) => (
+        <div key={m.label} className="mb-3">
+          <div className="text-xs font-bold uppercase tracking-wide opacity-50">{m.label}</div>
+          {m.items.map((it) => (
+            <MacroRow key={it.groceryId} item={it.item} amount={it.amount} unit={it.unit} carbG={it.carbG} proteinG={it.proteinG} fatG={it.fatG} />
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CurrentPlan({
+  groceryList,
+  mealPlan,
+  overrideRows,
+  customFoodItems,
+}: {
+  groceryList: ReturnType<typeof getGroceryList>;
+  mealPlan: ReturnType<typeof getMealPlan>;
+  overrideRows: Parameters<typeof EditableMealPlan>[0]["overrideRows"];
+  customFoodItems: Parameters<typeof EditableMealPlan>[0]["customFoodItems"];
+}) {
+  return (
+    <>
       <section>
         <h1 className="text-2xl font-extrabold mb-5">Grocery list</h1>
 
@@ -44,6 +120,13 @@ export default async function GroceryPage() {
         </p>
         <EditableMealPlan days={mealPlan} overrideRows={overrideRows} customFoodItems={customFoodItems} />
       </section>
+    </>
+  );
+}
+
+function MyFoods({ customFoodItems }: { customFoodItems: Awaited<ReturnType<typeof prisma.customFoodItem.findMany>> }) {
+  return (
+    <>
 
       <section>
         <h2 className="text-lg font-extrabold mb-1">My foods</h2>
@@ -79,7 +162,7 @@ export default async function GroceryPage() {
           );
         })}
       </section>
-    </div>
+    </>
   );
 }
 

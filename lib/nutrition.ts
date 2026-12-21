@@ -517,6 +517,65 @@ export function getMealPlan(
   });
 }
 
+// ---- Ground beef and rice (Reda, Jan 1 - Jun 1, 2027) ---------------------
+// Set 2026-12-21: from Jan 1 through Jun 1, 2027, the "ME" profile's plan
+// is the same every day: fruit for breakfast, then lunch and dinner each
+// 300g cooked 93/7 ground beef and 100g raw basmati rice (about 300g
+// cooked), with untracked vegetables. It replaces the weekly plan above for
+// those dates, and the standing per-weekday edits made to that plan don't
+// carry over to it; a single day's swaps and additions on Home still do.
+export const BEEF_RICE_FROM = "2027-01-01";
+export const BEEF_RICE_TO = "2027-06-01";
+const BEEF_RICE_BEEF_G = 300;
+const BEEF_RICE_RICE_RAW_G = 100;
+const BEEF_RICE_FRUIT_G = 150;
+
+export function beefRicePlanActive(profileSlug: string, isoDate: string): boolean {
+  return profileSlug === "ME" && isoDate >= BEEF_RICE_FROM && isoDate <= BEEF_RICE_TO;
+}
+
+/** The ground beef and rice plan, one row per weekday in the same shape as getMealPlan's. */
+export function getBeefRicePlan(customFoods: CustomFoodRow[] = []) {
+  const none = new Map<string, number>();
+  return WEEKLY_MEAL_PLAN.map(({ day }) => {
+    const meal = (key: MealKey) => [
+      row(day, key, "Ground beef 93/7, cooked", "groundBeef", BEEF_RICE_BEEF_G, "g", GROUND_BEEF_93_7_PER_100G_COOKED, none, {
+        slot: "meat",
+        alternatives: meatAlternatives(customFoods),
+      }),
+      row(day, key, "Basmati rice, raw (about 300g cooked)", "rice", BEEF_RICE_RICE_RAW_G, "g", BASMATI_RICE_PER_100G_RAW, none, {
+        slot: "carb",
+        alternatives: carbAlternatives(customFoods),
+      }),
+    ];
+    const breakfast = [row(day, "breakfast", "Mixed fruit", "fruit", BEEF_RICE_FRUIT_G, "g", FRUIT_PER_100G, none)];
+    const lunch = meal("lunch");
+    const dinner = meal("dinner");
+    return {
+      day,
+      breakfast,
+      lunch,
+      lunchNote: "+ assorted vegetables (not tracked)",
+      dinner,
+      removed: { breakfast: [] as MacroItem[], lunch: [] as MacroItem[], dinner: [] as MacroItem[] },
+      total: sumMacros([breakfast, lunch, dinner]),
+    };
+  });
+}
+
+/** The plan in effect on a date: ground beef and rice when it covers that date, otherwise the weekly plan with its standing edits. */
+export function mealPlanForDate(
+  isoDate: string,
+  profileSlug: string,
+  overrides: Map<string, number>,
+  swaps: Map<string, string> = new Map(),
+  customFoods: CustomFoodRow[] = [],
+  extraItems: ExtraItemRow[] = [],
+  removals: MealPlanRemovalRow[] = []
+) {
+  return beefRicePlanActive(profileSlug, isoDate) ? getBeefRicePlan(customFoods) : getMealPlan(overrides, swaps, customFoods, extraItems, removals);
+}
+
 // Raw purchase weight needs cooked weight ÷ yield for these three; every
 // other grocery item is tracked at the same weight it's eaten.
 const GROCERY_DISPLAY: Record<string, { label: string; cookingYield?: number }> = {
@@ -555,8 +614,13 @@ export function getGroceryList(
   extraItems: ExtraItemRow[] = [],
   removals: MealPlanRemovalRow[] = []
 ) {
+  return groceryListFor(getMealPlan(overrides, swaps, customFoods, extraItems, removals));
+}
+
+/** A week's grocery list summed from any plan's seven days (see getGroceryList). */
+export function groceryListFor(days: { breakfast: MacroItem[]; lunch: MacroItem[]; dinner: MacroItem[] }[]) {
   const totals = new Map<string, { amount: number; proteinG: number; carbG: number; fatG: number; label: string; unit: string }>();
-  for (const day of getMealPlan(overrides, swaps, customFoods, extraItems, removals)) {
+  for (const day of days) {
     for (const it of [...day.breakfast, ...day.lunch, ...day.dinner]) {
       const existing = totals.get(it.groceryId) ?? { amount: 0, proteinG: 0, carbG: 0, fatG: 0, label: it.item, unit: it.unit };
       existing.amount += it.amount;

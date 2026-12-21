@@ -3,7 +3,7 @@ import { requireActiveProfile } from "@/lib/session";
 import { submitLift, updateWorkoutDayPlans, addWorkoutDay, updateScheduleTemplate } from "@/app/actions";
 import { MAX_LIFT_SETS } from "@/lib/overload";
 import { getFitnessData } from "@/lib/fitnessData";
-import { resolveDayEntry } from "@/lib/fitnessView";
+import { resolveDayEntry, runTargetFor } from "@/lib/fitnessView";
 import { liftSets, formatSetsLb, liftDayAbbr, exerciseKey } from "@/lib/liftFormat";
 import {
   effectiveEntryForDate,
@@ -66,12 +66,12 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
   // any) an entry resolves to, and its display label (a specific lift day's
   // full name, a run variant's label with the projected long-run distance,
   // or whatever custom text an "OTHER" entry carries).
-  const describeEntry = (entry: ScheduleEntry): { liftDay: LiftDayDef | null; label: string | null } => {
+  const describeEntry = (entry: ScheduleEntry, date: string): { liftDay: LiftDayDef | null; label: string | null } => {
     const liftDay = entry.type === "GYM" && entry.dayKey ? data.liftDays.find((d) => d.dayKey === entry.dayKey) ?? null : null;
     const label =
       entry.type === "RUN" && entry.runVariant
         ? entry.runVariant === "LONG"
-          ? `${RUN_VARIANT_LABEL.LONG} — ${data.longRunSuggestion.distanceKm}km`
+          ? `${RUN_VARIANT_LABEL.LONG} — ${runTargetFor(data, date, "LONG").distanceKm}km`
           : RUN_VARIANT_LABEL[entry.runVariant]
         : liftDay
         ? liftDay.label
@@ -83,7 +83,7 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
     const date = addDays(firstOfMonthStr, i);
     const entry = effectiveEntryForDate(date, data.liftDays, data.scheduleTemplates, data.scheduleOverrideByDate, data.profileSlug);
     const override = data.scheduleOverrideByDate.get(date) ?? null;
-    const primary = describeEntry(entry);
+    const primary = describeEntry(entry, date);
     // Short runs get a small "(s)" marker in the calendar; long runs show the
     // actual projected distance (the same +0.5km-off-the-last-long-run value
     // as the Today card's target); gym days show which specific lift day it
@@ -92,7 +92,7 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
       entry.type === "RUN" && entry.runVariant === "SHORT"
         ? "R(s)"
         : entry.type === "RUN" && entry.runVariant === "LONG"
-        ? `${data.longRunSuggestion.distanceKm}km`
+        ? `${runTargetFor(data, date, "LONG").distanceKm}km`
         : primary.liftDay
         ? `G - ${liftDayAbbr(primary.liftDay.label)}`
         : null;
@@ -103,7 +103,7 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
           type: extraEntry.type,
           dayKey: extraEntry.dayKey ?? null,
           runVariant: extraEntry.runVariant ?? null,
-          label: describeEntry(extraEntry).label || SCHEDULE_TYPE_LABEL[extraEntry.type],
+          label: describeEntry(extraEntry, date).label || SCHEDULE_TYPE_LABEL[extraEntry.type],
         }
       : null;
 

@@ -54,7 +54,8 @@ export async function getFitnessData(profileId: string, profileSlug: ProfileSlug
   // against whichever one was in effect then; cycleTemplate is just the one
   // in effect today (what the edit view shows and saves over).
   const scheduleTemplates = resolveCycleTemplates(
-    scheduleTemplateRows.map((r) => ({ slotIndex: r.slotIndex, dayType: r.dayType, effectiveFrom: toDateInputValue(r.effectiveFrom) }))
+    scheduleTemplateRows.map((r) => ({ slotIndex: r.slotIndex, dayType: r.dayType, effectiveFrom: toDateInputValue(r.effectiveFrom) })),
+    profileSlug
   );
   const cycleTemplate = templateForDate(today(), scheduleTemplates);
 
