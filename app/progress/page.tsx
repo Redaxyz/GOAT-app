@@ -4,7 +4,7 @@ import { submitWeight, updateProfileSettings } from "@/app/actions";
 import { computePace, buildCardioPoints, buildGymDayVolumes } from "@/lib/progress";
 import { today, toDateInputValue, addDays, daysBetween, mondayOfWeek, weekdayName, dateOnly, formatDateLabel } from "@/lib/date";
 import { cmToFeetInches, kgToLb, formatPace } from "@/lib/units";
-import { getMealPlan, getBeefRicePlan, beefRicePlanActive, buildOverrideMap, buildMealPlanSwapMap, buildFoodSwapMap, applyDailyModifications, type MealKey } from "@/lib/nutrition";
+import { getMealPlan, getBeefRicePlan, beefRicePlanActive, beefRiceMaintenanceFrom, buildOverrideMap, buildMealPlanSwapMap, buildFoodSwapMap, applyDailyModifications, type MealKey } from "@/lib/nutrition";
 import { buildFoodLogMap, getLoggedItems, sumLoggedMacros } from "@/lib/foodLog";
 import WeightChart from "@/app/components/WeightChart";
 import CardioChart from "@/app/components/CardioChart";
@@ -85,6 +85,8 @@ export default async function ProgressPage() {
   );
   // Dates on the ground beef and rice plan use it instead, without the weekly plan's standing edits.
   const beefRiceByDay = new Map(getBeefRicePlan(customFoodItems).map((d) => [d.day, d]));
+  const maintenanceByDay = new Map(getBeefRicePlan(customFoodItems, true).map((d) => [d.day, d]));
+  const maintenanceFrom = beefRiceMaintenanceFrom(logs.map((l) => ({ date: toDateInputValue(l.date), weightKg: l.weightKg })));
   const noOverrides = new Map<string, number>();
   const burnedByDate = new Map(checkIns.map((c) => [toDateInputValue(c.date), c.bmrReadingKcal]));
   const stuckToMealPlanByDate = new Map(checkIns.map((c) => [toDateInputValue(c.date), c.stuckToMealPlan]));
@@ -99,7 +101,7 @@ export default async function ProgressPage() {
     const d = addDays(monday, i);
     const burned = d <= todayStr ? burnedByDate.get(d) : null;
     const beefRice = beefRicePlanActive(profile.slug, d);
-    const dayPlan = (beefRice ? beefRiceByDay : mealPlanByDay).get(weekdayName(d));
+    const dayPlan = (beefRice ? (maintenanceFrom != null && d >= maintenanceFrom ? maintenanceByDay : beefRiceByDay) : mealPlanByDay).get(weekdayName(d));
     // A day marked "didn't stick to the meal plan" means that day's logged
     // food isn't a reliable read of what was actually eaten — voiding both
     // sides (burned and eaten) rather than just eaten, since a deficit built
@@ -177,7 +179,7 @@ export default async function ProgressPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-y-4 mb-6">
-          <Stat label="Days to trip" value={pace.daysRemaining != null ? `${pace.daysRemaining}` : "—"} />
+          <Stat label="Days to goal" value={pace.daysRemaining != null ? `${pace.daysRemaining}` : "—"} />
           <Stat label="Current weight" value={pace.actualWeightKg != null ? `${kgToLb(pace.actualWeightKg)}lb` : "—"} />
           <Stat label="Expected weight" value={pace.expectedWeightKg != null ? `${kgToLb(pace.expectedWeightKg)}lb` : "—"} />
           <Stat
@@ -309,13 +311,13 @@ export default async function ProgressPage() {
           </Row>
           <Row>
             <label htmlFor="goalDate" className="text-lg font-bold opacity-70">
-              Trip / goal date
+              Goal date
             </label>
             <input
               id="goalDate"
               type="date"
               name="goalDate"
-              defaultValue={toInputDate(profile.goalDate) || "2027-03-01"}
+              defaultValue={toInputDate(profile.goalDate)}
               className="text-right text-lg font-extrabold bg-transparent border-b-2 border-theme-accent/30 focus:border-theme-accent outline-none py-1"
             />
           </Row>

@@ -521,7 +521,7 @@ export function getMealPlan(
 }
 
 // ---- Ground beef and rice (Reda, Jan 1 - Jun 1, 2027) ---------------------
-// Set 2026-12-21: from Jan 1 through Jun 1, 2027, the "ME" profile's plan
+// Set 2026-12-21: from Dec 28, 2026 through Jun 1, 2027, the "ME" profile's plan
 // is the same every day: fruit and a glass of 2% milk for breakfast, then
 // lunch and dinner each 300g cooked 93/7 ground beef, 80g raw basmati rice
 // (about 240g cooked), 50g sweet potato and 75g red pepper. Sized to about
@@ -529,7 +529,11 @@ export function getMealPlan(
 // part of the plan. It replaces the weekly plan above for those dates, and
 // the standing per-weekday edits made to that plan don't carry over to it;
 // a single day's swaps and additions on Home still do.
-export const BEEF_RICE_FROM = "2027-01-01";
+// Maintenance: from the first weight logged at or under 185lb on the plan,
+// every later day switches to a ~2,500 cal version (about maintenance,
+// taking 2,000 as a 500 cal deficit) so the cut doesn't keep going at the
+// same pace. It stays on once switched, whatever later weigh-ins say.
+export const BEEF_RICE_FROM = "2026-12-28";
 export const BEEF_RICE_TO = "2027-06-01";
 const BEEF_RICE_BEEF_G = 300;
 const BEEF_RICE_RICE_RAW_G = 80;
@@ -537,30 +541,45 @@ const BEEF_RICE_FRUIT_G = 150;
 const BEEF_RICE_MILK_G = 240; // one glass
 const BEEF_RICE_SWEET_POTATO_G = 50; // cooked, per meal
 const BEEF_RICE_RED_PEPPER_G = 75; // about half a pepper, per meal
+// The maintenance version (~2,500 cal): more rice and sweet potato, a second glass of milk.
+const MAINTENANCE_RICE_RAW_G = 120;
+const MAINTENANCE_SWEET_POTATO_G = 100;
+const MAINTENANCE_MILK_G = 480;
+export const MAINTENANCE_AT_LB = 185;
+const MAINTENANCE_AT_KG = MAINTENANCE_AT_LB * 0.45359237;
+
+/** The date of the first weigh-in at or under 185lb on the plan (the day maintenance starts), or null if there hasn't been one. */
+export function beefRiceMaintenanceFrom(logs: { date: string; weightKg: number }[]): string | null {
+  const hits = logs.filter((l) => l.date >= BEEF_RICE_FROM && l.date <= BEEF_RICE_TO && l.weightKg <= MAINTENANCE_AT_KG + 1e-6).map((l) => l.date);
+  return hits.length ? hits.sort()[0] : null;
+}
 
 export function beefRicePlanActive(profileSlug: string, isoDate: string): boolean {
   return profileSlug === "ME" && isoDate >= BEEF_RICE_FROM && isoDate <= BEEF_RICE_TO;
 }
 
 /** The ground beef and rice plan, one row per weekday in the same shape as getMealPlan's. */
-export function getBeefRicePlan(customFoods: CustomFoodRow[] = []) {
+export function getBeefRicePlan(customFoods: CustomFoodRow[] = [], maintenance = false) {
   const none = new Map<string, number>();
+  const riceG = maintenance ? MAINTENANCE_RICE_RAW_G : BEEF_RICE_RICE_RAW_G;
+  const sweetPotatoG = maintenance ? MAINTENANCE_SWEET_POTATO_G : BEEF_RICE_SWEET_POTATO_G;
+  const milkG = maintenance ? MAINTENANCE_MILK_G : BEEF_RICE_MILK_G;
   return WEEKLY_MEAL_PLAN.map(({ day }) => {
     const meal = (key: MealKey) => [
       row(day, key, "Ground beef 93/7, cooked", "groundBeef", BEEF_RICE_BEEF_G, "g", GROUND_BEEF_93_7_PER_100G_COOKED, none, {
         slot: "meat",
         alternatives: meatAlternatives(customFoods),
       }),
-      row(day, key, "Basmati rice, raw (about 240g cooked)", "rice", BEEF_RICE_RICE_RAW_G, "g", BASMATI_RICE_PER_100G_RAW, none, {
+      row(day, key, `Basmati rice, raw (about ${riceG * 3}g cooked)`, "rice", riceG, "g", BASMATI_RICE_PER_100G_RAW, none, {
         slot: "carb",
         alternatives: carbAlternatives(customFoods),
       }),
-      row(day, key, "Sweet potato, cooked", "sweetPotato", BEEF_RICE_SWEET_POTATO_G, "g", SWEET_POTATO_PER_100G_COOKED, none),
+      row(day, key, "Sweet potato, cooked", "sweetPotato", sweetPotatoG, "g", SWEET_POTATO_PER_100G_COOKED, none),
       row(day, key, "Red bell pepper", "redPepper", BEEF_RICE_RED_PEPPER_G, "g", RED_PEPPER_PER_100G, none),
     ];
     const breakfast = [
       row(day, "breakfast", "Mixed fruit", "fruit", BEEF_RICE_FRUIT_G, "g", FRUIT_PER_100G, none),
-      row(day, "breakfast", "2% milk (1 glass)", "milk2", BEEF_RICE_MILK_G, "g", MILK_2_PERCENT_PER_100G, none),
+      row(day, "breakfast", maintenance ? "2% milk (2 glasses)" : "2% milk (1 glass)", "milk2", milkG, "g", MILK_2_PERCENT_PER_100G, none),
     ];
     const lunch = meal("lunch");
     const dinner = meal("dinner");
@@ -584,9 +603,13 @@ export function mealPlanForDate(
   swaps: Map<string, string> = new Map(),
   customFoods: CustomFoodRow[] = [],
   extraItems: ExtraItemRow[] = [],
-  removals: MealPlanRemovalRow[] = []
+  removals: MealPlanRemovalRow[] = [],
+  /** From beefRiceMaintenanceFrom: the day the plan switched to maintenance, if it has. */
+  maintenanceFrom: string | null = null
 ) {
-  return beefRicePlanActive(profileSlug, isoDate) ? getBeefRicePlan(customFoods) : getMealPlan(overrides, swaps, customFoods, extraItems, removals);
+  return beefRicePlanActive(profileSlug, isoDate)
+    ? getBeefRicePlan(customFoods, maintenanceFrom != null && isoDate >= maintenanceFrom)
+    : getMealPlan(overrides, swaps, customFoods, extraItems, removals);
 }
 
 // Raw purchase weight needs cooked weight ÷ yield for these three; every

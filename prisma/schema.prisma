@@ -32,7 +32,7 @@ model Profile {
   activityFactor Float?    @default(1.4) // multiplier applied to BMR -> TDEE
   startWeightKg  Float?
   goalWeightKg   Float?
-  goalDate       DateTime? // trip date, e.g. 2027-03-01
+  goalDate       DateTime? // the date the goal weight should be reached by
 
   // A line of the profile's own, added to the 7 AM workout notification.
   morningMessage String?

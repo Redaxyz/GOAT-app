@@ -4,6 +4,7 @@ import { submitCheckIn, markFoodLogComplete, clearFoodLogComplete } from "@/app/
 import { today, addDays, isSunday, weekdayName, dateOnly, formatDateLabel } from "@/lib/date";
 import { kgToLb } from "@/lib/units";
 import { getFitnessData } from "@/lib/fitnessData";
+import { getBeefRiceMaintenanceFrom } from "@/lib/mealPlanState";
 import { mealPlanForDate, beefRicePlanActive, buildOverrideMap, buildFoodSwapMap, buildMealPlanSwapMap, applyDailyModifications, sumMacros, type MealKey } from "@/lib/nutrition";
 import { foodLogKey } from "@/lib/foodLog";
 import type { ProfileSlug } from "@/lib/types";
@@ -135,7 +136,10 @@ async function FoodAndWorkoutSections({
   const overrides = beefRice ? new Map<string, number>() : buildOverrideMap(overrideRows);
   const weekdaySwaps = buildMealPlanSwapMap(weekdaySwapRows);
   const standingRemovals = beefRice ? [] : standingRemovalRows;
-  const dayPlan = mealPlanForDate(dateStr, profileSlug, overrides, weekdaySwaps, customFoodItems, extraItemRows, standingRemovals).find((d) => d.day === weekday);
+  const maintenanceFrom = beefRice ? await getBeefRiceMaintenanceFrom(profileId) : null;
+  const dayPlan = mealPlanForDate(dateStr, profileSlug, overrides, weekdaySwaps, customFoodItems, extraItemRows, standingRemovals, maintenanceFrom).find(
+    (d) => d.day === weekday
+  );
 
   const initialFoodLog: Record<string, number> = {};
   for (const row of foodLogRows) initialFoodLog[foodLogKey(row.meal as MealKey, row.groceryId)] = row.amountG;
