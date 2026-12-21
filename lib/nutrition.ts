@@ -529,10 +529,12 @@ export function getMealPlan(
 // part of the plan. It replaces the weekly plan above for those dates, and
 // the standing per-weekday edits made to that plan don't carry over to it;
 // a single day's swaps and additions on Home still do.
-// Maintenance: from the first weight logged at or under 185lb on the plan,
-// every later day switches to a ~2,500 cal version (about maintenance,
-// taking 2,000 as a 500 cal deficit) so the cut doesn't keep going at the
-// same pace. It stays on once switched, whatever later weigh-ins say.
+// Easing off (set 2026-12-21): from the first weigh-in at or under 185lb on
+// the plan, every later day uses a ~2,250 cal version, a gentler ~250 cal
+// deficit (about 1/2lb a week), instead of the ~2,000 cal cut. From the
+// first at or under 180lb, the goal, a ~2,500 cal maintenance version
+// (taking 2,000 as a 500 cal deficit). Each switch stays on once made,
+// whatever later weigh-ins say.
 export const BEEF_RICE_FROM = "2026-12-28";
 export const BEEF_RICE_TO = "2027-06-01";
 const BEEF_RICE_BEEF_G = 300;
@@ -541,17 +543,32 @@ const BEEF_RICE_FRUIT_G = 150;
 const BEEF_RICE_MILK_G = 240; // one glass
 const BEEF_RICE_SWEET_POTATO_G = 50; // cooked, per meal
 const BEEF_RICE_RED_PEPPER_G = 75; // about half a pepper, per meal
-// The maintenance version (~2,500 cal): more rice and sweet potato, a second glass of milk.
-const MAINTENANCE_RICE_RAW_G = 120;
-const MAINTENANCE_SWEET_POTATO_G = 100;
-const MAINTENANCE_MILK_G = 480;
-export const MAINTENANCE_AT_LB = 185;
-const MAINTENANCE_AT_KG = MAINTENANCE_AT_LB * 0.45359237;
+export type BeefRiceLevel = "cut" | "gentle" | "maintenance";
+// Per meal raw rice and cooked sweet potato, and milk for the day, at each level.
+const BEEF_RICE_LEVELS: Record<BeefRiceLevel, { riceG: number; sweetPotatoG: number; milkG: number }> = {
+  cut: { riceG: BEEF_RICE_RICE_RAW_G, sweetPotatoG: BEEF_RICE_SWEET_POTATO_G, milkG: BEEF_RICE_MILK_G }, // ~2,020 cal
+  gentle: { riceG: 105, sweetPotatoG: 80, milkG: 240 }, // ~2,250 cal
+  maintenance: { riceG: 120, sweetPotatoG: 100, milkG: 480 }, // ~2,530 cal
+};
+export const GENTLE_AT_LB = 185;
+export const MAINTENANCE_AT_LB = 180;
+const LB_KG = 0.45359237;
 
-/** The date of the first weigh-in at or under 185lb on the plan (the day maintenance starts), or null if there hasn't been one. */
-export function beefRiceMaintenanceFrom(logs: { date: string; weightKg: number }[]): string | null {
-  const hits = logs.filter((l) => l.date >= BEEF_RICE_FROM && l.date <= BEEF_RICE_TO && l.weightKg <= MAINTENANCE_AT_KG + 1e-6).map((l) => l.date);
-  return hits.length ? hits.sort()[0] : null;
+/** When each switch happened: the date of the first weigh-in on the plan at or under 185lb (gentle) and 180lb (maintenance), or null. */
+export type BeefRiceSwitches = { gentleFrom: string | null; maintenanceFrom: string | null };
+
+export function beefRiceSwitches(logs: { date: string; weightKg: number }[]): BeefRiceSwitches {
+  const firstAtOrUnder = (lb: number) => {
+    const hits = logs.filter((l) => l.date >= BEEF_RICE_FROM && l.date <= BEEF_RICE_TO && l.weightKg <= lb * LB_KG + 1e-6).map((l) => l.date);
+    return hits.length ? hits.sort()[0] : null;
+  };
+  return { gentleFrom: firstAtOrUnder(GENTLE_AT_LB), maintenanceFrom: firstAtOrUnder(MAINTENANCE_AT_LB) };
+}
+
+export function beefRiceLevel(isoDate: string, switches: BeefRiceSwitches | null): BeefRiceLevel {
+  if (switches?.maintenanceFrom && isoDate >= switches.maintenanceFrom) return "maintenance";
+  if (switches?.gentleFrom && isoDate >= switches.gentleFrom) return "gentle";
+  return "cut";
 }
 
 export function beefRicePlanActive(profileSlug: string, isoDate: string): boolean {
@@ -559,11 +576,9 @@ export function beefRicePlanActive(profileSlug: string, isoDate: string): boolea
 }
 
 /** The ground beef and rice plan, one row per weekday in the same shape as getMealPlan's. */
-export function getBeefRicePlan(customFoods: CustomFoodRow[] = [], maintenance = false) {
+export function getBeefRicePlan(customFoods: CustomFoodRow[] = [], level: BeefRiceLevel = "cut") {
   const none = new Map<string, number>();
-  const riceG = maintenance ? MAINTENANCE_RICE_RAW_G : BEEF_RICE_RICE_RAW_G;
-  const sweetPotatoG = maintenance ? MAINTENANCE_SWEET_POTATO_G : BEEF_RICE_SWEET_POTATO_G;
-  const milkG = maintenance ? MAINTENANCE_MILK_G : BEEF_RICE_MILK_G;
+  const { riceG, sweetPotatoG, milkG } = BEEF_RICE_LEVELS[level];
   return WEEKLY_MEAL_PLAN.map(({ day }) => {
     const meal = (key: MealKey) => [
       row(day, key, "Ground beef 93/7, cooked", "groundBeef", BEEF_RICE_BEEF_G, "g", GROUND_BEEF_93_7_PER_100G_COOKED, none, {
@@ -579,7 +594,7 @@ export function getBeefRicePlan(customFoods: CustomFoodRow[] = [], maintenance =
     ];
     const breakfast = [
       row(day, "breakfast", "Mixed fruit", "fruit", BEEF_RICE_FRUIT_G, "g", FRUIT_PER_100G, none),
-      row(day, "breakfast", maintenance ? "2% milk (2 glasses)" : "2% milk (1 glass)", "milk2", milkG, "g", MILK_2_PERCENT_PER_100G, none),
+      row(day, "breakfast", milkG > 240 ? "2% milk (2 glasses)" : "2% milk (1 glass)", "milk2", milkG, "g", MILK_2_PERCENT_PER_100G, none),
     ];
     const lunch = meal("lunch");
     const dinner = meal("dinner");
@@ -604,11 +619,11 @@ export function mealPlanForDate(
   customFoods: CustomFoodRow[] = [],
   extraItems: ExtraItemRow[] = [],
   removals: MealPlanRemovalRow[] = [],
-  /** From beefRiceMaintenanceFrom: the day the plan switched to maintenance, if it has. */
-  maintenanceFrom: string | null = null
+  /** From beefRiceSwitches: when the plan eased off, if it has. */
+  switches: BeefRiceSwitches | null = null
 ) {
   return beefRicePlanActive(profileSlug, isoDate)
-    ? getBeefRicePlan(customFoods, maintenanceFrom != null && isoDate >= maintenanceFrom)
+    ? getBeefRicePlan(customFoods, beefRiceLevel(isoDate, switches))
     : getMealPlan(overrides, swaps, customFoods, extraItems, removals);
 }
 

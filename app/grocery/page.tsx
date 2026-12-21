@@ -1,8 +1,8 @@
 import { requireActiveProfile } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { getGroceryList, getMealPlan, buildOverrideMap, buildMealPlanSwapMap, getBeefRicePlan, beefRicePlanActive, groceryListFor, BEEF_RICE_FROM, BEEF_RICE_TO, type MacroItem } from "@/lib/nutrition";
+import { getGroceryList, getMealPlan, buildOverrideMap, buildMealPlanSwapMap, getBeefRicePlan, beefRicePlanActive, beefRiceLevel, groceryListFor, BEEF_RICE_FROM, BEEF_RICE_TO, type MacroItem } from "@/lib/nutrition";
 import { addDays, dateOnly, formatDateLabel, today } from "@/lib/date";
-import { getBeefRiceMaintenanceFrom } from "@/lib/mealPlanState";
+import { getBeefRiceSwitches } from "@/lib/mealPlanState";
 import { deleteCustomFoodItem } from "@/app/actions";
 import EditableMealPlan from "@/app/components/EditableMealPlan";
 import AddCustomFoodForm from "@/app/components/AddCustomFoodForm";
@@ -30,8 +30,8 @@ export default async function GroceryPage() {
   const beefRiceNow = beefRicePlanActive(profile.slug, todayStr);
   const beefRiceSoon = !beefRiceNow && beefRicePlanActive(profile.slug, BEEF_RICE_FROM) && todayStr < BEEF_RICE_FROM && addDays(todayStr, 14) >= BEEF_RICE_FROM;
   if (beefRiceNow || beefRiceSoon) {
-    const maintenanceFrom = beefRiceNow ? await getBeefRiceMaintenanceFrom(profile.id) : null;
-    const plan = getBeefRicePlan(customFoodItems, maintenanceFrom != null && todayStr >= maintenanceFrom);
+    const switches = beefRiceNow ? await getBeefRiceSwitches(profile.id) : null;
+    const plan = getBeefRicePlan(customFoodItems, beefRiceLevel(todayStr, switches));
     const block = <BeefRiceSection days={plan} upcoming={beefRiceSoon} />;
     if (beefRiceNow) return <div className="space-y-10">{block}<MyFoods customFoodItems={customFoodItems} /></div>;
     return (
