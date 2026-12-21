@@ -30,6 +30,7 @@ export default function BottomNav({ mirrored }: { mirrored: boolean }) {
 
   return (
     <nav
+      id="bottom-nav"
       className="fixed bottom-0 inset-x-0 z-40 border-t-2 border-theme-accent/15 bg-background"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
@@ -60,16 +61,17 @@ export default function BottomNav({ mirrored }: { mirrored: boolean }) {
               key={item.key}
               href={item.href}
               aria-label={item.label}
+              aria-current={active ? "page" : undefined}
               className={`flex-1 flex flex-col items-center gap-1.5 py-3.5 text-xs font-bold transition-opacity ${
                 isHome ? "" : active ? "opacity-100" : "opacity-60 hover:opacity-100"
               }`}
             >
               {isHome ? (
                 <>
-                  <span className="-mt-7 flex items-center justify-center w-16 h-16 rounded-full border-4 border-background bg-theme-accent text-theme-own shadow-md">
+                  <span className="nav-home-chip -mt-7 flex items-center justify-center w-16 h-16 rounded-full border-4 border-background bg-theme-accent text-theme-own shadow-md">
                     <item.Icon className="w-7 h-7" />
                   </span>
-                  <span className="-mt-1">{item.label}</span>
+                  <span className="nav-home-label -mt-1">{item.label}</span>
                 </>
               ) : (
                 <>

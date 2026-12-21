@@ -21,3 +21,54 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
+
+/* iPhone Duo, open or closed (see lib/sideDock.ts): iOS keeps its status bar
+   in a strip down the right edge, and the tab bar stands up inside it,
+   bottom-aligned under the clock and Wi-Fi, like the MOS scheduling app.
+   The page itself keeps clear of the strip. */
+html[data-dock="side"] body {
+  padding-right: env(safe-area-inset-right);
+}
+html[data-dock="side"] main {
+  padding-bottom: 1.5rem;
+}
+html[data-dock="side"] #bottom-nav {
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: 0;
+  width: env(safe-area-inset-right);
+  padding: calc(env(safe-area-inset-top) + 4.5rem) 0 max(0.5rem, env(safe-area-inset-bottom)) !important;
+  border-top: 0;
+  background: transparent;
+}
+html[data-dock="side"] #bottom-nav > div {
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+html[data-dock="side"] #bottom-nav > div > * {
+  flex: none;
+  padding: 0.85rem 0.25rem;
+  font-size: 11px;
+  line-height: 1;
+}
+/* Home is a plain icon like its neighbors in the strip, tinted when it's the page you're on. */
+html[data-dock="side"] #bottom-nav .nav-home-chip {
+  margin: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+html[data-dock="side"] #bottom-nav .nav-home-label {
+  margin: 0;
+}
+html[data-dock="side"] #bottom-nav [aria-current="page"] {
+  background: color-mix(in srgb, var(--theme-accent) 16%, transparent);
+  border-radius: 0.6rem;
+}
