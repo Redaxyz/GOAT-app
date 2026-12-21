@@ -5,6 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { switchProfile } from "@/app/actions";
 import { HomeIcon, ChartIcon, CartIcon, DumbbellIcon, SwitchProfileIcon } from "@/app/components/icons";
+
+// No Switch tab while the app only has one user (see lib/session.ts); flip
+// back to true to bring it back.
+const SHOW_SWITCH = false;
 import SubmitButton from "@/app/components/SubmitButton";
 
 type IconType = ComponentType<{ className?: string }>;
@@ -20,7 +24,9 @@ const SWITCH: TabItem = { key: "switch", kind: "switch", label: "Switch", Icon: 
 
 export default function BottomNav({ mirrored }: { mirrored: boolean }) {
   const pathname = usePathname();
-  const order: TabItem[] = mirrored ? [GROCERY, FITNESS, HOME, PROGRESS, SWITCH] : [SWITCH, PROGRESS, HOME, FITNESS, GROCERY];
+  const order: TabItem[] = (mirrored ? [GROCERY, FITNESS, HOME, PROGRESS, SWITCH] : [SWITCH, PROGRESS, HOME, FITNESS, GROCERY]).filter(
+    (item) => SHOW_SWITCH || item.kind !== "switch"
+  );
 
   return (
     <nav

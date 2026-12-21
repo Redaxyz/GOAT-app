@@ -24,7 +24,7 @@ import type { ProfileSlug } from "@/lib/types";
  * - ?force=1 sends right away, whatever the hour.
  */
 const SEND_HOUR_ET = 7;
-const PROFILE_SLUGS: ProfileSlug[] = ["ME", "FRIEND"];
+const PROFILE_SLUGS: ProfileSlug[] = ["ME"]; // Jack no longer uses the app
 
 function easternHour(): number {
   return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date()));

@@ -5,10 +5,14 @@ import type { ProfileSlug } from "@/lib/types";
 
 const COOKIE_NAME = "goat_profile";
 
+// Jack no longer uses the app (2026-12-21), so it always opens as Reda: no
+// profile picker, whatever cookie the browser still has. Jack's profile and
+// data stay in the database untouched.
 export async function getActiveProfileSlug(): Promise<ProfileSlug | null> {
-  const store = await cookies();
-  const value = store.get(COOKIE_NAME)?.value;
-  return value === "ME" || value === "FRIEND" ? value : null;
+  // Still reads the cookie store so every page stays rendered per request
+  // (live data), as it was when the profile came from the cookie.
+  await cookies();
+  return "ME";
 }
 
 export async function getActiveProfile() {
