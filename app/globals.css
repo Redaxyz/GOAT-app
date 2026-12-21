@@ -1,11 +1,21 @@
 @import "tailwindcss";
 
+/* The page follows the phone's light/dark setting: black ink on white in
+   light mode, white on black in dark mode. --theme-own is the page,
+   --theme-accent the ink. */
 :root {
-  --theme-own: #000000;
-  --theme-accent: #ffffff;
-  color-scheme: dark;
+  --theme-own: #ffffff;
+  --theme-accent: #000000;
+  color-scheme: light dark;
   --background: var(--theme-own);
   --foreground: var(--theme-accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --theme-own: #000000;
+    --theme-accent: #ffffff;
+  }
 }
 
 @theme inline {

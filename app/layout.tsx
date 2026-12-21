@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import type { CSSProperties } from "react";
 import { Geist_Mono, Libre_Baskerville, Playfair_Display, UnifrakturMaguntia } from "next/font/google";
 import "./globals.css";
 import Nav from "@/app/components/Nav";
@@ -31,7 +30,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#000000",
+  // Follows the phone's light/dark setting, like the page (app/globals.css).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
   // Never zoomed in or out (iOS zooms in on its own when a small input gets
   // focus): a zoomed page is where the fixed tab bar starts scrolling along
   // with everything else instead of staying put. Same fix as the MOS
@@ -43,8 +46,6 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const slug = await getActiveProfileSlug();
-  // White on black (was a daily pastel, see lib/theme.ts): --theme-own is the page, --theme-accent the ink.
-  const themeStyle = { "--theme-own": "#000000", "--theme-accent": "#ffffff" } as CSSProperties;
   const mirrored = slug === "FRIEND";
   // The iPhone Duo puts the tab bar in its right-hand status strip (lib/sideDock.ts).
   const duo = (await cookies()).get(DOCK_COOKIE)?.value === "side";
@@ -53,7 +54,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${newsBody.variable} ${newsHead.variable} ${newsMast.variable} ${geistMono.variable} antialiased`}
-      style={themeStyle}
       data-dock={duo ? "side" : undefined}
     >
       {/* min-h-dvh (not h-full/min-h-full) tracks the real, on-screen viewport

@@ -24,7 +24,7 @@ export type CalendarCell = {
 // Color-coded by activity so the calendar reads at a glance: gym black, run
 // white, swim blue, row green, bike purple.
 const TYPE_STYLE: Record<ScheduleDayType, string> = {
-  GYM: "bg-black text-white border-2 border-white/50", // outlined so it shows on the black page
+  GYM: "bg-black text-white border-2 border-white/50", // outlined so it shows on a black (dark mode) page
   RUN: "bg-white text-black border-2 border-black/15",
   BIKE: "bg-purple-500 text-white",
   ROW: "bg-green-500 text-white",

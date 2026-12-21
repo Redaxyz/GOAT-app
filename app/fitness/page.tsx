@@ -177,7 +177,7 @@ export default async function FitnessPage({ searchParams }: { searchParams: Prom
             placeholder="e.g. Magnesium and omega-3 with breakfast."
             className="w-full rounded-2xl border-2 border-theme-accent/30 bg-transparent p-3 font-semibold"
           />
-          <SubmitButton className="px-4 py-2 rounded-full bg-theme-accent text-white font-extrabold active:scale-95 transition">Save message</SubmitButton>
+          <SubmitButton className="px-4 py-2 rounded-full bg-theme-accent text-theme-own font-extrabold active:scale-95 transition">Save message</SubmitButton>
         </form>
       </section>
 
