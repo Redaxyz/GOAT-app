@@ -37,6 +37,10 @@ model Profile {
   // A line of the profile's own, added to the 7 AM workout notification.
   morningMessage String?
 
+  // The Progress tab's success-day counts and average calorie burn count
+  // check-ins from this date on (set by "Reset counts"; null = all of them).
+  statsFrom DateTime?
+
   dailyCheckIns        DailyCheckIn[]
   weightLogs           WeightLog[]
   liftLogs             LiftLog[]

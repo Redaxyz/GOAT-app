@@ -41,6 +41,14 @@ export async function setMorningMessage(formData: FormData) {
   revalidatePath("/fitness");
 }
 
+/** Progress tab "Reset counts": success days and average calorie burn start again from today. The check-ins themselves are kept. */
+export async function resetProgressCounts() {
+  const profile = await getActiveProfile();
+  if (!profile) throw new Error("No active profile");
+  await prisma.profile.update({ where: { id: profile.id }, data: { statsFrom: dateOnly(today()) } });
+  revalidatePath("/progress");
+}
+
 export async function selectProfile(slug: ProfileSlug) {
   await ensureProfilesSeeded();
   await setActiveProfileCookie(slug);

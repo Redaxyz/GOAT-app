@@ -1,6 +1,6 @@
 import { requireActiveProfile } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { submitWeight, updateProfileSettings } from "@/app/actions";
+import { submitWeight, updateProfileSettings, resetProgressCounts } from "@/app/actions";
 import { computePace, buildCardioPoints, buildGymDayVolumes } from "@/lib/progress";
 import { today, toDateInputValue, addDays, daysBetween, mondayOfWeek, weekdayName, dateOnly, formatDateLabel } from "@/lib/date";
 import { cmToFeetInches, kgToLb, formatPace } from "@/lib/units";
@@ -62,16 +62,19 @@ export default async function ProgressPage() {
   const runPoints = buildCardioPoints(cardio.filter((c) => c.type === "RUN"));
   const bikePoints = buildCardioPoints(cardio.filter((c) => c.type === "BIKE"));
 
-  const totalDays = checkIns.length;
-  const fitnessSuccessDays = checkIns.filter((c) => c.stuckToFitnessPlan).length;
-  const dietSuccessDays = checkIns.filter((c) => c.stuckToMealPlan).length;
+  // Counted from the last "Reset counts", if there's been one.
+  const statsFrom = profile.statsFrom ? toDateInputValue(profile.statsFrom) : null;
+  const countedCheckIns = statsFrom ? checkIns.filter((c) => toDateInputValue(c.date) >= statsFrom) : checkIns;
+  const totalDays = countedCheckIns.length;
+  const fitnessSuccessDays = countedCheckIns.filter((c) => c.stuckToFitnessPlan).length;
+  const dietSuccessDays = countedCheckIns.filter((c) => c.stuckToMealPlan).length;
 
   const avgKcal = (rows: { bmrReadingKcal: number | null }[]): number | null => {
     const values = rows.map((r) => r.bmrReadingKcal).filter((v): v is number => v != null);
     return values.length ? Math.round(values.reduce((sum, v) => sum + v, 0) / values.length) : null;
   };
   const sevenDaysAgo = addDays(todayStr, -6); // 7-day window inclusive of today
-  const avgCaloriesAllTime = avgKcal(checkIns);
+  const avgCaloriesAllTime = avgKcal(countedCheckIns);
   const avgCaloriesLast7Days = avgKcal(checkIns.filter((c) => toDateInputValue(c.date) >= sevenDaysAgo));
 
   // Weekly deficit: burned (from check-ins) minus eaten (from the food log),
@@ -161,10 +164,14 @@ export default async function ProgressPage() {
           <div className="text-lg font-bold">
             Successful diet days: <span className="font-extrabold">{dietSuccessDays}</span>/{totalDays}
           </div>
+          <form action={resetProgressCounts} className="flex items-center gap-3 pt-1 text-xs opacity-70">
+            <span>{statsFrom ? `Counting since ${formatDateLabel(dateOnly(statsFrom))}` : "Counting every check-in"}</span>
+            <SubmitButton className="border border-theme-accent/50 px-2 py-0.5 hover:opacity-100">Reset counts</SubmitButton>
+          </form>
         </div>
 
         <div className="grid grid-cols-2 gap-y-4 mb-2">
-          <Stat label="Avg. calorie burn (all time)" value={avgCaloriesAllTime != null ? `${avgCaloriesAllTime} kcal` : "—"} />
+          <Stat label={statsFrom ? `Avg. calorie burn (since ${formatDateLabel(dateOnly(statsFrom))})` : "Avg. calorie burn (all time)"} value={avgCaloriesAllTime != null ? `${avgCaloriesAllTime} kcal` : "—"} />
           <Stat label="Avg. calorie burn (7 days)" value={avgCaloriesLast7Days != null ? `${avgCaloriesLast7Days} kcal` : "—"} />
         </div>
 
