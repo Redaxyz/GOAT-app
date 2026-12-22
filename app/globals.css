@@ -105,14 +105,14 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
-/* Tab bar labels in the same small caps; Home's chip is a plain white box. */
+/* Tab bar labels in the same small caps; the current page's chip is a filled box. */
 .news-bottom-nav a,
 .news-bottom-nav button {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: 0.7rem;
 }
-.news-bottom-nav .nav-home-chip {
+.news-bottom-nav .nav-chip {
   border-color: var(--theme-own);
 }
 
@@ -149,22 +149,20 @@ html[data-dock="side"] #bottom-nav > div > * {
   font-size: 0.75rem;
   line-height: 1;
 }
-/* Home is a plain icon like its neighbors in the strip, tinted when it's the page you're on. */
-html[data-dock="side"] #bottom-nav .nav-home-chip {
+/* In the strip every item is a plain icon; the page you're on is filled
+   (white in dark mode, black in light) and pokes out a little to the left. */
+html[data-dock="side"] #bottom-nav .nav-chip {
   margin: 0;
   width: auto;
   height: auto;
   border: 0;
   background: none;
-  box-shadow: none;
   color: inherit;
 }
-html[data-dock="side"] #bottom-nav .nav-home-label {
-  margin: 0;
-}
 html[data-dock="side"] #bottom-nav [aria-current="page"] {
-  background: color-mix(in srgb, var(--theme-accent) 16%, transparent);
-  border-radius: 0.6rem;
+  background: var(--theme-accent);
+  color: var(--theme-own);
+  margin-left: -0.5rem;
 }
 /* Touch screens: nothing may make the page wider than the screen (iOS then
    lets the whole page slide sideways and fixed things stop lining up), and
@@ -181,10 +179,4 @@ html[data-dock="side"] #bottom-nav [aria-current="page"] {
 html[data-dock="side"] #bottom-nav {
   position: fixed;
   height: 100dvh;
-}
-/* Home's box is filled only when it's the page you're on, outlined otherwise. */
-.news-bottom-nav a:not([aria-current]) .nav-home-chip {
-  background: var(--theme-own);
-  color: var(--theme-accent);
-  border: 1px solid var(--theme-accent);
 }

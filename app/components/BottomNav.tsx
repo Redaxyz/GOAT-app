@@ -36,8 +36,6 @@ export default function BottomNav({ mirrored }: { mirrored: boolean }) {
     >
       <div className="max-w-3xl mx-auto flex items-start">
         {order.map((item) => {
-          const isHome = item.key === "home";
-
           if (item.kind === "switch") {
             return (
               <form key={item.key} action={switchProfile} className="flex-1">
@@ -54,6 +52,9 @@ export default function BottomNav({ mirrored }: { mirrored: boolean }) {
             );
           }
 
+          // The page you're on pops up out of the bar as a filled box (white
+          // in dark mode, black in light); the rest sit flat. Both take the
+          // same room in the row (h-9 vs h-16 less -mt-7), so labels line up.
           const active = pathname === item.href;
 
           return (
@@ -63,22 +64,17 @@ export default function BottomNav({ mirrored }: { mirrored: boolean }) {
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               className={`flex-1 flex flex-col items-center gap-1.5 py-3.5 text-xs font-bold transition-opacity ${
-                isHome ? "" : active ? "opacity-100" : "opacity-60 hover:opacity-100"
+                active ? "opacity-100" : "opacity-60 hover:opacity-100"
               }`}
             >
-              {isHome ? (
-                <>
-                  <span className="nav-home-chip -mt-7 flex items-center justify-center w-16 h-16 rounded-full border-4 border-background bg-theme-accent text-theme-own shadow-md">
-                    <item.Icon className="w-7 h-7" />
-                  </span>
-                  <span className="nav-home-label -mt-1">{item.label}</span>
-                </>
-              ) : (
-                <>
-                  <item.Icon className="w-7 h-7" />
-                  {item.label}
-                </>
-              )}
+              <span
+                className={`nav-chip flex items-center justify-center transition-all duration-200 ${
+                  active ? "-mt-7 w-16 h-16 border-4 bg-theme-accent text-theme-own" : "w-16 h-9"
+                }`}
+              >
+                <item.Icon className="w-7 h-7" />
+              </span>
+              <span className="nav-label">{item.label}</span>
             </Link>
           );
         })}
