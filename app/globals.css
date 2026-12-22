@@ -126,6 +126,13 @@ html[data-dock="side"] body {
 html[data-dock="side"] main {
   padding-bottom: 1.5rem;
 }
+/* Open or closed, upright or sideways, the page runs edge to edge on the
+   Duo instead of stopping at the usual phone-width column. */
+html[data-dock="side"] main,
+html[data-dock="side"] header.masthead {
+  max-width: none;
+  padding-left: max(1rem, env(safe-area-inset-left));
+}
 html[data-dock="side"] #bottom-nav {
   top: 0;
   bottom: 0;
