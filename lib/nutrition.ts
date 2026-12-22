@@ -130,6 +130,10 @@ export function allFoodOptions(customFoods: CustomFoodRow[] = []): SwapOption[] 
     { groceryId: "eggs", item: "Eggs, cooked", per100g: EGG_PER_100G_COOKED, category: "other" },
     { groceryId: "toast", item: "Bread, toast", per100g: TOAST_PER_100G_BREAD, category: "other" },
     { groceryId: "avocado", item: "Avocado", per100g: AVOCADO_PER_100G, category: "other" },
+    // The ground beef and rice plan's own sides, so Home's pickers can show them.
+    { groceryId: "milk2", item: "2% milk", per100g: MILK_2_PERCENT_PER_100G, category: "other" },
+    { groceryId: "sweetPotato", item: "Sweet potato, cooked", per100g: SWEET_POTATO_PER_100G_COOKED, category: "carb" },
+    { groceryId: "redPepper", item: "Red bell pepper", per100g: RED_PEPPER_PER_100G, category: "other" },
     ...MEAT_ALTERNATIVES,
     ...CARB_ALTERNATIVES,
     { groceryId: "sauce", item: "Rao's tomato sauce", per100g: RAO_SAUCE_PER_100G, category: "other" },
