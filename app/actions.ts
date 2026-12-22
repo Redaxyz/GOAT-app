@@ -728,6 +728,35 @@ export async function clearFoodLogComplete(formData: FormData) {
   revalidatePath("/");
 }
 
+/** Skips (or un-skips) a date's meals — see SkippedDay. */
+export async function skipDay(formData: FormData) {
+  const profile = await getActiveProfile();
+  if (!profile) throw new Error("No active profile");
+
+  const date = dateOnly(requireString(formData, "date"));
+
+  await prisma.skippedDay.upsert({
+    where: { profileId_date: { profileId: profile.id, date } },
+    update: {},
+    create: { profileId: profile.id, date },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/progress");
+}
+
+export async function unskipDay(formData: FormData) {
+  const profile = await getActiveProfile();
+  if (!profile) throw new Error("No active profile");
+
+  const date = dateOnly(requireString(formData, "date"));
+
+  await prisma.skippedDay.deleteMany({ where: { profileId: profile.id, date } });
+
+  revalidatePath("/");
+  revalidatePath("/progress");
+}
+
 export async function updateProfileSettings(formData: FormData) {
   const profile = await getActiveProfile();
   if (!profile) throw new Error("No active profile");

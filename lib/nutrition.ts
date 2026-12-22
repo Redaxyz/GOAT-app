@@ -1,4 +1,5 @@
-// Locked, 7-day meal plan. Every item below has a baseline serving size,
+// Locked, 7-day meal plan — only used for dates before Dec 21, 2026 now (see
+// the ground beef and rice plan below). Every item below has a baseline serving size,
 // but any of them can be overridden per profile (see MealPlanItemOverride) —
 // editing a serving size on the Grocery page recomputes that item's P/C/F
 // live, which rolls up into the day's totals and the weekly grocery list.
@@ -520,13 +521,14 @@ export function getMealPlan(
   });
 }
 
-// ---- Ground beef and rice (Reda, Jan 1 - Jun 1, 2027) ---------------------
-// Set 2026-12-21: from Dec 28, 2026 through Jun 1, 2027, the "ME" profile's plan
+// ---- Ground beef and rice (Reda) ------------------------------------------
+// Set 2026-12-21: from Dec 21, 2026 on (no end date), the "ME" profile's plan
 // is the same every day: fruit and a glass of 2% milk for breakfast, then
 // lunch and dinner each 300g cooked 93/7 ground beef, 80g raw basmati rice
 // (about 240g cooked), 50g sweet potato and 75g red pepper. Sized to about
 // 2,000 cal a day, a ~500 cal deficit; training-day sugar drinks aren't
-// part of the plan. It replaces the weekly plan above for those dates, and
+// part of the plan. It's the only plan now (the weekly plan above and its
+// grocery list were dropped 2026-12-21; it's kept for earlier dates). It replaces it, and
 // the standing per-weekday edits made to that plan don't carry over to it;
 // a single day's swaps and additions on Home still do.
 // Easing off (set 2026-12-21): from the first weigh-in at or under 185lb on
@@ -535,8 +537,7 @@ export function getMealPlan(
 // first at or under 180lb, the goal, a ~2,500 cal maintenance version
 // (taking 2,000 as a 500 cal deficit). Each switch stays on once made,
 // whatever later weigh-ins say.
-export const BEEF_RICE_FROM = "2026-12-28";
-export const BEEF_RICE_TO = "2027-06-01";
+export const BEEF_RICE_FROM = "2026-12-21";
 const BEEF_RICE_BEEF_G = 300;
 const BEEF_RICE_RICE_RAW_G = 80;
 const BEEF_RICE_FRUIT_G = 150;
@@ -559,7 +560,7 @@ export type BeefRiceSwitches = { gentleFrom: string | null; maintenanceFrom: str
 
 export function beefRiceSwitches(logs: { date: string; weightKg: number }[]): BeefRiceSwitches {
   const firstAtOrUnder = (lb: number) => {
-    const hits = logs.filter((l) => l.date >= BEEF_RICE_FROM && l.date <= BEEF_RICE_TO && l.weightKg <= lb * LB_KG + 1e-6).map((l) => l.date);
+    const hits = logs.filter((l) => l.date >= BEEF_RICE_FROM && l.weightKg <= lb * LB_KG + 1e-6).map((l) => l.date);
     return hits.length ? hits.sort()[0] : null;
   };
   return { gentleFrom: firstAtOrUnder(GENTLE_AT_LB), maintenanceFrom: firstAtOrUnder(MAINTENANCE_AT_LB) };
@@ -572,7 +573,7 @@ export function beefRiceLevel(isoDate: string, switches: BeefRiceSwitches | null
 }
 
 export function beefRicePlanActive(profileSlug: string, isoDate: string): boolean {
-  return profileSlug === "ME" && isoDate >= BEEF_RICE_FROM && isoDate <= BEEF_RICE_TO;
+  return profileSlug === "ME" && isoDate >= BEEF_RICE_FROM;
 }
 
 /** The ground beef and rice plan, one row per weekday in the same shape as getMealPlan's. */

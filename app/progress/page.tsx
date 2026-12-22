@@ -40,6 +40,7 @@ export default async function ProgressPage() {
     lifts,
     cardio,
     standingRemovalRows,
+    skippedRows,
   ] = await Promise.all([
     prisma.weightLog.findMany({
       where: { profileId: profile.id },
@@ -60,6 +61,7 @@ export default async function ProgressPage() {
     prisma.liftLog.findMany({ where: { profileId: profile.id }, orderBy: { date: "desc" } }),
     prisma.cardioLog.findMany({ where: { profileId: profile.id }, orderBy: { date: "desc" } }),
     prisma.mealPlanItemRemoval.findMany({ where: { profileId: profile.id } }),
+    prisma.skippedDay.findMany({ where: { profileId: profile.id }, select: { date: true } }),
   ]);
 
   const gymDayVolumes = buildGymDayVolumes(lifts);
@@ -69,9 +71,22 @@ export default async function ProgressPage() {
   // Counted from the last "Reset counts", if there's been one.
   const statsFrom = profile.statsFrom ? toDateInputValue(profile.statsFrom) : null;
   const countedCheckIns = statsFrom ? checkIns.filter((c) => toDateInputValue(c.date) >= statsFrom) : checkIns;
-  const totalDays = countedCheckIns.length;
-  const fitnessSuccessDays = countedCheckIns.filter((c) => c.stuckToFitnessPlan).length;
-  const dietSuccessDays = countedCheckIns.filter((c) => c.stuckToMealPlan).length;
+  // Every calendar day counts, opened or not (set 2026-12-21): a day with no
+  // check-in is a miss. The range runs through yesterday — today only once
+  // it has a check-in — and a skipped day (Home's "Skip") is left out of the
+  // diet tally entirely.
+  const checkInDates = countedCheckIns.map((c) => toDateInputValue(c.date)).sort();
+  const countFrom = statsFrom ?? checkInDates[0] ?? todayStr;
+  const countTo = checkInDates.includes(todayStr) ? todayStr : addDays(todayStr, -1);
+  const countedDates: string[] = [];
+  for (let d = countFrom; d <= countTo; d = addDays(d, 1)) countedDates.push(d);
+  const skippedDates = new Set(skippedRows.map((r) => toDateInputValue(r.date)));
+  const checkInByDate = new Map(countedCheckIns.map((c) => [toDateInputValue(c.date), c]));
+  const totalDays = countedDates.length;
+  const fitnessSuccessDays = countedDates.filter((d) => checkInByDate.get(d)?.stuckToFitnessPlan).length;
+  const dietDates = countedDates.filter((d) => !skippedDates.has(d));
+  const dietTotalDays = dietDates.length;
+  const dietSuccessDays = dietDates.filter((d) => checkInByDate.get(d)?.stuckToMealPlan).length;
 
   const avgKcal = (rows: { bmrReadingKcal: number | null }[]): number | null => {
     const values = rows.map((r) => r.bmrReadingKcal).filter((v): v is number => v != null);
@@ -114,7 +129,7 @@ export default async function ProgressPage() {
     // food isn't a reliable read of what was actually eaten — voiding both
     // sides (burned and eaten) rather than just eaten, since a deficit built
     // from only one real number isn't meaningful either.
-    if (d > todayStr || burned == null || !dayPlan || stuckToMealPlanByDate.get(d) === false) {
+    if (d > todayStr || burned == null || !dayPlan || stuckToMealPlanByDate.get(d) === false || skippedDates.has(d)) {
       dailyDeficits.push({ date: d, deficit: null });
       continue;
     }
@@ -166,10 +181,10 @@ export default async function ProgressPage() {
             Successful fitness days: <span className="font-extrabold">{fitnessSuccessDays}</span>/{totalDays}
           </div>
           <div className="text-lg font-bold">
-            Successful diet days: <span className="font-extrabold">{dietSuccessDays}</span>/{totalDays}
+            Successful diet days: <span className="font-extrabold">{dietSuccessDays}</span>/{dietTotalDays}
           </div>
           <form action={resetProgressCounts} className="flex items-center gap-3 pt-1 text-xs opacity-70">
-            <span>{statsFrom ? `Counting since ${formatDateLabel(dateOnly(statsFrom))}` : "Counting every check-in"}</span>
+            <span>Every day since {formatDateLabel(dateOnly(countFrom))}{skippedDates.size > 0 ? " (skipped days left out of diet)" : ""}</span>
             <SubmitButton className="border border-theme-accent/50 px-2 py-0.5 hover:opacity-100">Reset counts</SubmitButton>
           </form>
         </div>

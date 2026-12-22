@@ -1,6 +1,6 @@
 import { getActiveProfile } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { submitCheckIn, markFoodLogComplete, clearFoodLogComplete } from "@/app/actions";
+import { submitCheckIn, markFoodLogComplete, clearFoodLogComplete, skipDay, unskipDay } from "@/app/actions";
 import { today, addDays, isSunday, weekdayName, dateOnly, formatDateLabel } from "@/lib/date";
 import { kgToLb } from "@/lib/units";
 import { getFitnessData } from "@/lib/fitnessData";
@@ -116,6 +116,7 @@ async function FoodAndWorkoutSections({
     dateExtraRows,
     removalRows,
     standingRemovalRows,
+    skipped,
   ] = await Promise.all([
     getFitnessData(profileId, profileSlug),
     prisma.mealPlanItemOverride.findMany({ where: { profileId } }),
@@ -129,6 +130,7 @@ async function FoodAndWorkoutSections({
     prisma.foodItemExtra.findMany({ where: { profileId, date: dateOnly(dateStr) } }),
     prisma.foodItemRemoval.findMany({ where: { profileId, date: dateOnly(dateStr) } }),
     prisma.mealPlanItemRemoval.findMany({ where: { profileId, day: weekday } }),
+    prisma.skippedDay.findUnique({ where: { profileId_date: { profileId, date: dateOnly(dateStr) } } }),
   ]);
 
   // The ground beef and rice plan ignores the weekly plan's standing edits (see lib/nutrition.ts).
@@ -164,7 +166,23 @@ async function FoodAndWorkoutSections({
     <>
       {dayPlan && (
         <section>
-          <h2 className="text-lg font-extrabold mb-1">{isToday ? "Today's meals" : "Meals"}</h2>
+          <div className="flex items-center justify-between gap-3 mb-1">
+            <h2 className="text-lg font-extrabold">{isToday ? "Today's meals" : "Meals"}</h2>
+            <form action={skipped ? unskipDay : skipDay}>
+              <input type="hidden" name="date" value={dateStr} />
+              <SubmitButton
+                pendingLabel="Saving…"
+                savedLabel="Saved ✓"
+                className="shrink-0 px-4 py-1.5 border-2 border-theme-accent text-xs font-extrabold hover:bg-theme-accent/10 active:scale-95 transition"
+              >
+                {skipped ? "Undo skip" : "Skip"}
+              </SubmitButton>
+            </form>
+          </div>
+          {skipped ? (
+            <p className="text-sm font-semibold opacity-70">Skipped — this day&apos;s meals don&apos;t count for or against your successful diet days.</p>
+          ) : (
+          <>
           <p className="text-sm font-semibold opacity-70 mb-4">Log what was actually eaten — the faint number in each box is the plan&apos;s suggestion.</p>
           <FoodLogSection
             dateStr={dateStr}
@@ -193,6 +211,8 @@ async function FoodAndWorkoutSections({
               {foodLogComplete ? "✓ Food logged — tap to undo" : "Mark food as logged"}
             </SubmitButton>
           </form>
+          </>
+          )}
         </section>
       )}
 

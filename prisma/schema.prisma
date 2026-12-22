@@ -58,6 +58,7 @@ model Profile {
   customFoodItems      CustomFoodItem[]
   snackLogs            SnackLog[]
   foodLogCompletes     DailyFoodLogComplete[]
+  skippedDays          SkippedDay[]
   mealPlanExtraItems   MealPlanExtraItem[]
   foodItemExtras       FoodItemExtra[]
   foodItemRemovals     FoodItemRemoval[]
@@ -444,6 +445,21 @@ model DailyFoodLogComplete {
 
   @@unique([profileId, date])
   @@map("daily_food_log_complete")
+}
+
+// A day skipped from Home's "Skip" button: its meals aren't shown or
+// counted, and it's left out of the successful diet days tally (it counts
+// for or against nothing there).
+model SkippedDay {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  date      DateTime
+
+  createdAt DateTime @default(now())
+
+  @@unique([profileId, date])
+  @@map("skipped_days")
 }
 
 // ---- Nutrition: extra items added to the standing plan ---------------------
